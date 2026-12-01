@@ -1,0 +1,109 @@
+/**
+ * runner.js 单元测试：会话 id 提取、答案提取、队列串行。
+ */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { dispatch, extractAnswer, extractSessionId, ForemanQueue } from '../lib/runner.js';
+
+const SESSION_LINE = '{"type":"session","version":3,"id":"01a2308f-abc","timestamp":"2026-12-01T07:44:13.816Z","cwd":"/tmp"}';
+const AGENT_END = (text) => JSON.stringify({
+  type: 'agent_end',
+  messages: [{ role: 'assistant', content: [{ type: 'text', text }] }],
+});
+const DEFAULT_PATTERN = '"type"\\s*:\\s*"session"[^\\n]*?"id"\\s*:\\s*"([^"]+)"';
+
+describe('extractSessionId', () => {
+  it('从 session 行提取 id', () => {
+    assert.equal(extractSessionId(`${SESSION_LINE}\n{"type":"agent_start"}`, DEFAULT_PATTERN), '01a2308f-abc');
+  });
+
+  it('无匹配回 undefined', () => {
+    assert.equal(extractSessionId('no json here', DEFAULT_PATTERN), undefined);
+  });
+
+  it('非法正则回 undefined（不抛）', () => {
+    assert.equal(extractSessionId(SESSION_LINE, '(['), undefined);
+  });
+});
+
+describe('extractAnswer', () => {
+  it('取最后一个 agent_end 的 assistant 文本', () => {
+    const stdout = [SESSION_LINE, AGENT_END('first'), 'some banner noise', AGENT_END('second')].join('\n');
+    assert.equal(extractAnswer(stdout, 'agent_end'), 'second');
+  });
+
+  it('跳过 thinking 块只取 text', () => {
+    const stdout = JSON.stringify({
+      type: 'agent_end',
+      messages: [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'done' }] }],
+    });
+    assert.equal(extractAnswer(stdout, 'agent_end'), 'done');
+  });
+
+  it('无事件回空串', () => {
+    assert.equal(extractAnswer('{"type":"session"}', 'agent_end'), '');
+  });
+
+  it('非 JSON 行跳过', () => {
+    assert.equal(extractAnswer('banner\n' + AGENT_END('ok'), 'agent_end'), 'ok');
+  });
+});
+
+describe('ForemanQueue', () => {
+  it('默认串行（后任务等前任务）', async () => {
+    const q = new ForemanQueue(1);
+    const order = [];
+    const slow = q.run(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+      order.push('slow');
+      return 1;
+    });
+    const fast = q.run(async () => {
+      order.push('fast');
+      return 2;
+    });
+    assert.deepEqual(await Promise.all([slow, fast]), [1, 2]);
+    assert.deepEqual(order, ['slow', 'fast']);
+  });
+
+  it('maxConcurrency=2 可并行', async () => {
+    const q = new ForemanQueue(2);
+    let concurrent = 0;
+    let peak = 0;
+    const job = () => q.run(async () => {
+      concurrent++;
+      peak = Math.max(peak, concurrent);
+      await new Promise((r) => setTimeout(r, 20));
+      concurrent--;
+    });
+    await Promise.all([job(), job()]);
+    assert.equal(peak, 2);
+  });
+});
+
+describe('dispatch', () => {
+  it('用 argv[0]=true 的假 CLI 跑通（无 session 行 → foremanSession undefined）', async () => {
+    const outcome = await dispatch(
+      {
+        id: 'fake', command: 'true', spawnArgs: [], resumeArgs: [],
+        sessionIdPattern: DEFAULT_PATTERN, answerSelector: 'agent_end', env: {},
+      },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 5000 },
+    );
+    assert.equal(outcome.exitCode, 0);
+    assert.equal(outcome.answer, '');
+    assert.equal(outcome.foremanSession, undefined);
+  });
+
+  it('spawn 失败（命令不存在）返回非零诊断不抛', async () => {
+    const outcome = await dispatch(
+      {
+        id: 'fake', command: '/nonexistent-binary-xyz', spawnArgs: [], resumeArgs: [],
+        sessionIdPattern: DEFAULT_PATTERN, answerSelector: 'agent_end', env: {},
+      },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 5000 },
+    );
+    assert.equal(outcome.spawnError ?? outcome.exitCode !== 0, true);
+  });
+});

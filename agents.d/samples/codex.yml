@@ -1,0 +1,21 @@
+# 自配工头样例：codex（experimental，未实测）。
+# 按 codex exec 非交互语义填写：stdin 传任务，--json 输出 JSONL（含 thread id）。
+# resume 语义未经实测就标 experimental：启用前先手动跑通
+#   codex exec resume <id> "任务"
+# 再把 experimental 删掉。
+id: codex
+displayName: Codex
+command: codex
+spawnArgs:
+  - "exec"
+  - "--json"
+  - "-"
+resumeArgs:
+  - "exec"
+  - "resume"
+  - "{session}"
+sessionIdPattern: '"thread_id"\s*:\s*"([^"]+)"'
+answerSelector: thread_end
+probeArgs:
+  - "--version"
+experimental: true

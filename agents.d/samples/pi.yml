@@ -1,0 +1,28 @@
+# 自配工头：把本目录的 *.yml 复制到 ~/.dsh/orchestration/agents.d/ 改名即用。
+# 字段缺失/格式错误插件启动时报错（文件:行），不静默跳过。
+#
+# pi.yml：已实测（spawn→resume→答案回填）。注意：
+# - pi 默认模型名会过期，必须显式 --model（beam-free 为 opencode-go 常驻模型）。
+# - pi 读 OPENCODE_API_KEY 环境变量（~/.pi/agent/auth.json 里的 oc_sk_ key 不认），
+#   启动桌面端的 shell 里须 export（或在下方 env 写明，但 key 进文件自行权衡）。
+id: pi
+displayName: Pi
+command: pi
+spawnArgs:
+  - "-p"
+  - "--mode"
+  - "json"
+  - "--model"
+  - "opencode-go/beam-free"
+resumeArgs:
+  - "-p"
+  - "--mode"
+  - "json"
+  - "--model"
+  - "opencode-go/beam-free"
+  - "--session"
+  - "{session}"
+sessionIdPattern: '"type"\s*:\s*"session"[^\n]*?"id"\s*:\s*"([^"]+)"'
+answerSelector: agent_end
+probeArgs:
+  - "--version"

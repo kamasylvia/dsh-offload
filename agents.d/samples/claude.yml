@@ -1,0 +1,23 @@
+# 自配工头样例：claude（experimental，未实测）。
+# 按 claude -p 语义填写：--output-format stream-json 输出 JSONL（含 session_id）。
+# resume 语义未经实测就标 experimental：启用前先手动跑通
+#   claude -p --output-format stream-json --resume <id> "任务"
+# 再把 experimental 删掉。
+id: claude
+displayName: Claude
+command: claude
+spawnArgs:
+  - "-p"
+  - "--output-format"
+  - "stream-json"
+resumeArgs:
+  - "-p"
+  - "--output-format"
+  - "stream-json"
+  - "--resume"
+  - "{session}"
+sessionIdPattern: '"session_id"\s*:\s*"([^"]+)"'
+answerSelector: result
+probeArgs:
+  - "--version"
+experimental: true

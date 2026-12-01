@@ -1,0 +1,74 @@
+# dsh-orchestration bundle layer.
+#
+# 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的工头派遣：
+# 内置 omp provider（provider: omp，模型工具 subagent_omp）；其余 CLI
+#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 subagent_foreman
+# 分发工具（host 注册，foreman 参数选工头）。
+#
+# 启用：在 profile package.json dependencies 加
+#   "dsh-orchestration": "link:/Volumes/Ext SSD/Documents/Development/dsh/dsh-orchestration"
+# 并在 dsh.profile.bundles 追加 "dsh-orchestration"。回滚：删这两行，重启桌面端。
+- insert:
+    - id: subagent-orchestration
+      name: dsh-orchestration
+      config:
+        # 状态目录（config.yml / sessions.json / subscriptions.json / agents.d）。
+        # 缺省 $DSH_HOME/orchestration。
+        stateDir: ''
+        # 单工头并发上限（串行队列起步，防本地单会话引擎过载）。设置页可改。
+        maxConcurrency: 1
+        # 子进程整轮 deadline（透传给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
+        maxTime: 2h
+    - id: orchestration-prompt
+      name: dsh-orchestration/prompt
+      config:
+        # 传声筒 persona / orchestrator 叠加语的开关，均默认开。
+        relayPersona: true
+    # 内置工头工具行（仅 omp）。自配 YAML 工头走 subagent_foreman（host 注册）。
+    - id: tool-subagent-orchestration-omp
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: omp
+        toolName: subagent_omp
+        maxDepth: provider-managed
+    - id: preset-orchestration
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orchestration
+        name: Orchestration
+        description: DSH 编排壳：任务外包给本地 CLI 工头（传声筒/Orchestrator 双模式）。
+        order: 1
+        plugins:
+          - id: orchestration-prompt
+            name: dsh-orchestration/prompt
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 8192
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs: !!js "(() => { try { const path = process.getBuiltinModule('node:path'); const mod = process.getBuiltinModule('node:module'); return [path.join(path.dirname(mod.createRequire(baseUrl).resolve('dsh-orchestration/package.json')), 'agents.d', 'skills')]; } catch { return []; } })()"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              catalogDescriptionMaxLength: 120

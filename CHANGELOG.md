@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- 修复 preset 卡死：`preset-foremen.plugins` 不再重复挂载 `dsh-foremen/prompt`。prompt 注入 `agentPresets`，在 preset 内部挂载会形成循环，导致 foremen preset broken、UI 不可选、新会话回退 ptc。prompt 仍由全局行挂载，按 composedPreset 过滤。
+
 ## 0.3.3
 
 - 诊断增强：prompt 行启动时记录 agentPresets 默认与完整名册（含 broken 原因），用于定位 preset 未生效。

@@ -47,8 +47,6 @@
         description: DSH 工头壳：任务外包给本地 CLI 工头（传声筒/Orchestrator 双模式）。
         order: 1
         plugins:
-          - id: foremen-prompt
-            name: dsh-foremen/prompt
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

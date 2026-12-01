@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- 修复 foremen-prompt 行异常：persona 段不再全局注册 `deployment:persona-prefix`（与其它 persona 插件撞名，且会泄漏到所有 preset），改为 foremen preset 会话经 `agent.ctx` 按会话覆盖；行插件不再声明顶层 `systemPrompt` 注入。
+
 ## 0.3.0
 
 - BREAKING 改名：`dsh-orchestration` → `dsh-foremen`（远程仓库同步改名；npm 上 `dsh-orchestration` 已被他人占用）。包名/preset id（`orchestration`→`foremen`）/设置 API（`/api/foremen/*`）/状态目录（`~/.dsh/foremen/`）同步改；旧 `~/.dsh/orchestration/sessions.json` 拷到新目录即迁移。工具名 `subagent_omp`/`subagent_foreman` 不变。

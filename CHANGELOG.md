@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.5
+
+- 设置页美化：抄 dsh-pet-cfg__ 体系（--dsw-alias-* token，深浅色通吃），fieldset 裸边框换卡片 + 12px 说明字 + 紧凑行距。
+
+## 0.2.4
+
+- 根因定位：routes-status.json 实锤两路都抛 cannot get property connection without inject。改走 scope.inject([connection]) + effect 托管（preset-editor 同款正路）。
+
+## 0.2.3
+
+- 修复设置页 404：HTTP 路由改 raw ctx + inject scope 双路安装（preset-editor 只用 scope.connection，本插件 raw ctx 疑似拿不到）；每次尝试记 routes-status.json用户 cat 即知哪路通。mock 覆盖双路 + GET/PUT 全链路。
+
+## 0.2.2
+
+- 设置表单渲染空白修复：registration 改 generator + yield（对齐 dsh-pet）；hooks 从 react 解构；渲染外包 try/catch 出错显示红字不再空白。
+
+## 0.2.1
+
+- 设置入口改挂 settings.section（设置模态框侧栏「编排」，抄 dsh-pet）：旧 sidebar 面板空白是壳无此 slot。表单走自家 HTTP API。
+- Config 改手写 descriptor（零运行时依赖）：top-level await 解析 schemastery 一旦失败整个 host 模块挂掉（config.yml 未生成、运行状态未运行的疑因），现模块加载必不挂；测试与真库结构对拍。
+
+## 0.2.0
+
+- 设置页改原生：删 sidebar 独立面板（包无 slot 声明，挂不上致空白）；模式/工头/广播/并发数全做成插件行 Config schema 字段；client.js 只留 locale。
+
 ## 0.1.0
 
 - 首版：传声筒/orchestrator 双模式 + omp 内置工头（spawn/resume/答案回填实测）+ 自配 YAML + 设置页 + sessions.json 持久化。

@@ -12,12 +12,20 @@
     - id: subagent-orchestration
       name: dsh-orchestration
       config:
+        # 下列字段由设置页原生表单渲染（Config schema，见 lib/index.js）。
+        # 传声筒（默认）/编排者。
+        mode: relay
+        # 启用的工头 id（内置 omp；自配 YAML 的 id 填这里，设置页保存后重启生效）。
+        enabled:
+          - omp
+        # per-agent 广播开关（缺省全关；开→进度摘要记 broadcast.log，可审计）。
+        broadcast: {}
+        # 单工头并发上限（串行队列起步，防本地单会话引擎过载）。
+        maxConcurrency: 1
         # 状态目录（config.yml / sessions.json / subscriptions.json / agents.d）。
         # 缺省 $DSH_HOME/orchestration。
         stateDir: ''
-        # 单工头并发上限（串行队列起步，防本地单会话引擎过载）。设置页可改。
-        maxConcurrency: 1
-        # 子进程整轮 deadline（透传给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
+        # 子进程整轮 deadline（透给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
         maxTime: 2h
     - id: orchestration-prompt
       name: dsh-orchestration/prompt

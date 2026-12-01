@@ -1,1 +1,66 @@
-{"bugs": {"url": "https://github.com/kamasylvia/dsh-orchestration/issues"}, "description": "DeepSeek Harness 双模式编排插件：传声筒/Orchestrator + 会话级会话级工头（内置 omp + 自配 YAML）。", "dsh": {"bundle": {"patch": "./cordis.patch.yml"}, "client": {"inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-settings"], "platform": "web"}, "compatibility": {"dshReleases": {"0.2.2-rc.1": "compatible"}}}, "engines": {"dsh": ">=0.2.2-rc.1 <0.3.0-0", "node": ">=20.11"}, "exports": {".": "./lib/index.js", "./prompt": "./lib/prompt.js", "./client": "./lib/client.js", "./cordis.patch.yml": "./cordis.patch.yml", "./package.json": "./package.json"}, "files": ["lib/*.js", "agents.d/**/*.yml", "agents.d/*.md", "cordis.patch.yml", "icon.svg", "README.md", "CHANGELOG.md", "LICENSE"], "homepage": "https://github.com/kamasylvia/dsh-orchestration#readme", "keywords": ["deepseek-harness", "dsh", "dsh-plugin", "subagent", "omp", "pi", "orchestration"], "license": "MIT", "main": "./lib/index.js", "name": "dsh-orchestration", "private": false, "repository": {"type": "git", "url": "git+https://github.com/kamasylvia/dsh-orchestration.git"}, "scripts": {"test": "node --test test/*.test.js"}, "type": "module", "version": "0.1.0"}
+{
+  "bugs": {
+    "url": "https://github.com/kamasylvia/dsh-orchestration/issues"
+  },
+  "description": "DeepSeek Harness 双模式编排插件：传声筒/Orchestrator + 会话级会话级工头（内置 omp + 自配 YAML）。",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.1": "compatible"
+      }
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0",
+    "node": ">=20.11"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./prompt": "./lib/prompt.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/*.js",
+    "agents.d/**/*.yml",
+    "agents.d/*.md",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/kamasylvia/dsh-orchestration#readme",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "subagent",
+    "omp",
+    "pi",
+    "orchestration"
+  ],
+  "license": "MIT",
+  "main": "./lib/index.js",
+  "name": "dsh-orchestration",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kamasylvia/dsh-orchestration.git"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "type": "module",
+  "version": "0.2.5"
+}

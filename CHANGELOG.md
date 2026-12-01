@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- 修 EPIPE：子进程在 stdin 写入前退出时，stdin 的 error 事件不再让整次派遣抛异常。
+- 加 `~/.dsh/foremen/debug.log` 诊断：apply / prompt / agent.created / provider.start/done / runner.spawn/exit，只记事件与规模，不记任务正文。
+
 ## 0.3.1
 
 - 修复 foremen-prompt 行异常：persona 段不再全局注册 `deployment:persona-prefix`（与其它 persona 插件撞名，且会泄漏到所有 preset），改为 foremen preset 会话经 `agent.ctx` 按会话覆盖；行插件不再声明顶层 `systemPrompt` 注入。

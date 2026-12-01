@@ -1,8 +1,8 @@
 {
   "bugs": {
-    "url": "https://github.com/kamasylvia/dsh-orchestration/issues"
+    "url": "https://github.com/kamasylvia/dsh-foremen/issues"
   },
-  "description": "DeepSeek Harness 双模式编排插件：传声筒/Orchestrator + 会话级会话级工头（内置 omp + 自配 YAML）。",
+  "description": "DeepSeek Harness 双模式工头插件：传声筒/Orchestrator + 会话级工头（内置 omp + 自配 YAML）。",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -40,7 +40,7 @@
     "CHANGELOG.md",
     "LICENSE"
   ],
-  "homepage": "https://github.com/kamasylvia/dsh-orchestration#readme",
+  "homepage": "https://github.com/kamasylvia/dsh-foremen#readme",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -48,19 +48,20 @@
     "subagent",
     "omp",
     "pi",
-    "orchestration"
+    "foremen",
+    "relay"
   ],
   "license": "MIT",
   "main": "./lib/index.js",
-  "name": "dsh-orchestration",
+  "name": "dsh-foremen",
   "private": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kamasylvia/dsh-orchestration.git"
+    "url": "git+https://github.com/kamasylvia/dsh-foremen.git"
   },
   "scripts": {
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.2.5"
+  "version": "0.3.0"
 }

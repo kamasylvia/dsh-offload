@@ -1,4 +1,4 @@
-# 自配工头：把本目录的 *.yml 复制到 ~/.dsh/orchestration/agents.d/ 改名即用。
+# 自配工头：把本目录的 *.yml 复制到 ~/.dsh/foremen/agents.d/ 改名即用。
 # 字段缺失/格式错误插件启动时报错（文件:行），不静默跳过。
 #
 # pi.yml：已实测（spawn→resume→答案回填）。注意：

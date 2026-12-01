@@ -1,4 +1,4 @@
-# dsh-orchestration bundle layer.
+# dsh-foremen bundle layer.
 #
 # 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的工头派遣：
 # 内置 omp provider（provider: omp，模型工具 subagent_omp）；其余 CLI
@@ -6,11 +6,11 @@
 # 分发工具（host 注册，foreman 参数选工头）。
 #
 # 启用：在 profile package.json dependencies 加
-#   "dsh-orchestration": "link:/Volumes/Ext SSD/Documents/Development/dsh/dsh-orchestration"
-# 并在 dsh.profile.bundles 追加 "dsh-orchestration"。回滚：删这两行，重启桌面端。
+#   "dsh-foremen": "link:/Volumes/UNITEK/Documents/Development/dsh-foremen"
+# 并在 dsh.profile.bundles 追加 "dsh-foremen"。回滚：删这两行，重启桌面端。
 - insert:
-    - id: subagent-orchestration
-      name: dsh-orchestration
+    - id: subagent-foremen
+      name: dsh-foremen
       config:
         # 下列字段由设置页原生表单渲染（Config schema，见 lib/index.js）。
         # 传声筒（默认）/编排者。
@@ -23,32 +23,32 @@
         # 单工头并发上限（串行队列起步，防本地单会话引擎过载）。
         maxConcurrency: 1
         # 状态目录（config.yml / sessions.json / subscriptions.json / agents.d）。
-        # 缺省 $DSH_HOME/orchestration。
+        # 缺省 $DSH_HOME/foremen。
         stateDir: ''
         # 子进程整轮 deadline（透给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
         maxTime: 2h
-    - id: orchestration-prompt
-      name: dsh-orchestration/prompt
+    - id: foremen-prompt
+      name: dsh-foremen/prompt
       config:
         # 传声筒 persona / orchestrator 叠加语的开关，均默认开。
         relayPersona: true
     # 内置工头工具行（仅 omp）。自配 YAML 工头走 subagent_foreman（host 注册）。
-    - id: tool-subagent-orchestration-omp
+    - id: tool-subagent-foremen-omp
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: omp
         toolName: subagent_omp
         maxDepth: provider-managed
-    - id: preset-orchestration
+    - id: preset-foremen
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: orchestration
-        name: Orchestration
-        description: DSH 编排壳：任务外包给本地 CLI 工头（传声筒/Orchestrator 双模式）。
+        id: foremen
+        name: Foremen（传声筒/编排）
+        description: DSH 工头壳：任务外包给本地 CLI 工头（传声筒/Orchestrator 双模式）。
         order: 1
         plugins:
-          - id: orchestration-prompt
-            name: dsh-orchestration/prompt
+          - id: foremen-prompt
+            name: dsh-foremen/prompt
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -75,7 +75,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               includeDefaultRoots: false
-              customSkillDirs: !!js "(() => { try { const path = process.getBuiltinModule('node:path'); const mod = process.getBuiltinModule('node:module'); return [path.join(path.dirname(mod.createRequire(baseUrl).resolve('dsh-orchestration/package.json')), 'agents.d', 'skills')]; } catch { return []; } })()"
+              customSkillDirs: !!js "(() => { try { const path = process.getBuiltinModule('node:path'); const mod = process.getBuiltinModule('node:module'); return [path.join(path.dirname(mod.createRequire(baseUrl).resolve('dsh-foremen/package.json')), 'agents.d', 'skills')]; } catch { return []; } })()"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
             config:

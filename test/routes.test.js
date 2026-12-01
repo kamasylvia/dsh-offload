@@ -38,7 +38,7 @@ function fakeState(dir) {
 function jsonRequest(method, body, headers = {}) {
   return {
     method,
-    url: 'http://localhost/api/orchestration/state',
+    url: 'http://localhost/api/foremen/state',
     headers: { get: (k) => headers[k.toLowerCase()] ?? null },
     text: async () => (body === undefined ? '' : JSON.stringify(body)),
   };
@@ -61,7 +61,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(captured.length, 2);
-    assert.deepEqual(captured.map((r) => r.path).sort(), ['/api/orchestration/config', '/api/orchestration/state']);
+    assert.deepEqual(captured.map((r) => r.path).sort(), ['/api/foremen/config', '/api/foremen/state']);
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
     assert.ok(status.some((s) => s.via === 'injected-connection-scope' && s.installed === true));
@@ -104,7 +104,7 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const get = captured.find((r) => r.path === '/api/orchestration/state');
+    const get = captured.find((r) => r.path === '/api/foremen/state');
     const resp = await get.fetch(jsonRequest('GET'));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
@@ -118,19 +118,19 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const put = captured.find((r) => r.path === '/api/orchestration/config');
+    const put = captured.find((r) => r.path === '/api/foremen/config');
 
     // 无管理头 → 403
     const r403 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator' }));
     assert.equal(r403.status, 403);
 
     // 非法 mode → 400 且不写盘
-    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-orchestration-action': '1', 'content-type': 'application/json' }));
+    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-foremen-action': '1', 'content-type': 'application/json' }));
     assert.equal(r400.status, 400);
     assert.equal(state.config.mode, 'relay');
 
     // 合法 → 200 + state 更新 + config.yml 落盘
-    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', maxConcurrency: 2 }, { 'x-dsh-orchestration-action': '1', 'content-type': 'application/json' }));
+    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', maxConcurrency: 2 }, { 'x-dsh-foremen-action': '1', 'content-type': 'application/json' }));
     assert.equal(r200.status, 200);
     assert.equal(state.config.mode, 'orchestrator');
     assert.equal(state.config.maxConcurrency, 2);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- 诊断增强：prompt 行启动时记录 agentPresets 默认与完整名册（含 broken 原因），用于定位 preset 未生效。
+
 ## 0.3.2
 
 - 修 EPIPE：子进程在 stdin 写入前退出时，stdin 的 error 事件不再让整次派遣抛异常。

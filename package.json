@@ -1,8 +1,8 @@
 {
   "bugs": {
-    "url": "https://github.com/kamasylvia/dsh-foremen/issues"
+    "url": "https://github.com/kamasylvia/dsh-offload/issues"
   },
-  "description": "DeepSeek Harness 双模式工头插件：传声筒/Orchestrator + 会话级工头（内置 omp + 自配 YAML）。",
+  "description": "让大肥鱼摸鱼的外包插件：DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp/pi/codex/kilo/claude），干完自动接回来继续聊。",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -40,7 +40,7 @@
     "CHANGELOG.md",
     "LICENSE"
   ],
-  "homepage": "https://github.com/kamasylvia/dsh-foremen#readme",
+  "homepage": "https://github.com/kamasylvia/dsh-offload#readme",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -48,20 +48,20 @@
     "subagent",
     "omp",
     "pi",
-    "foremen",
+    "offload",
     "relay"
   ],
   "license": "MIT",
   "main": "./lib/index.js",
-  "name": "dsh-foremen",
+  "name": "dsh-offload",
   "private": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kamasylvia/dsh-foremen.git"
+    "url": "git+https://github.com/kamasylvia/dsh-offload.git"
   },
   "scripts": {
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.3.5"
+  "version": "0.5.0"
 }

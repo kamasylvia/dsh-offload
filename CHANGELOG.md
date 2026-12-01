@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.0
+
+- **模式热切**：改 `mode` 立刻作用于**已开着的会话**，不再只对新会话生效。`lib/prompt.js` 现在 watch `config.yml`（120ms 去抖），一变就对每个活跃 offload 会话重算 tool restrict、persona 与思考强度（旧的 effect disposer 撤销，换新的）。
+- **右栏入口**：新增 `sidebarRightTabs` + `sidebar.right.pane.tab` 的「外包」标签页，会话里边聊边切模式；`conversation.session.header.utilities` 加一个「外包」按钮直接打开。右栏形态下切模式/编排方式**点一下即落盘**（无需再按保存），窄容器有专门的紧凑样式。
+- **同一 CLI 可重复添加**：`scanCliAgents` 不再排除已存在的 CLI；新增 `uniqueId()` 自动分配 `omp` / `omp-2` / `omp-3`…，`POST /workers` 允许不带 id 由后端分配。每个苦力独立会话与独立串行队列。
+- **删除两项调参**：`maxConcurrency`（并发数）与 `broadcast`（广播）从 Config schema、`config.yml`、HTTP 校验、设置页 UI 一并移除——前者固定串行（防本地单会话引擎过载），后者实测无 sibling 投递 API 只剩 `broadcast.log`，价值不足。旧配置文件的这两个键读到即忽略、写回时自动清掉。
+- `lib/store.js` 去掉 `subscriptions.json` 读写（`readSubscriptions`/`writeSubscriptions`/`syncSubscriptions`）。
+- 新增 `uniqueId` 与 suggestedId 的测试；config 测试对齐五字段 schema。
+
+## 0.4.1
+
+- **加/删苦力不再需要重启桌面端**。三处断链一次修完：
+  - `lib/index.js` 的 `subagent_foreman.execute` 引用了从未声明的 `enabledSet`——每次调用都抛 `ReferenceError`，自定义苦力根本派不出去。改为运行时读 `state.config.enabled`（热加载后已换新对象，不缓存）。
+  - `subagent_foreman` 的描述与 `foreman` 参数说明原在 apply 时一次性生成，新加的 id 模型看不见。改为 `syncProviders` 每轮就地重算，启用列表一变同轮刷新。
+  - `POST /api/offload/workers` 只写 `agents.d/<id>.yml` 不动 `enabled`，`DELETE` 也不摘；现在两者都经 `commitConfig()` 写回 `config.yml` 并触发热注册/卸载。
+- `commitConfig()` 统一「写盘 → 重读 → 同步 `_lastWritten` → 队列并发 → 订阅 → syncProviders」，避免 watcher 把自家写入当外部改动再跑一轮。
+- `config.yml` 的 watcher 现在 enabled 变化也调 `syncProviders`（原来只打一句「需重启」）。
+- `assertWrite` 增加 `{ body: false }`：DELETE 没有请求体，不再被 content-type 检查拦成 415。
+- README 与设置页文案同步去掉「需重启」。
+
+## 0.4.0
+
+- BREAKING 改名：`dsh-foremen` → `dsh-offload`（目录、包名、patch layer id、preset id、设置 API、状态目录同步改）。理由：`foremen`（工头）强调"谁指挥谁"，而透传模式恰恰不做指挥，名不副实；`offload`（外包）对两个模式都成立——透传是原样外包，编排是拆解后外包。npm 上 `dsh-tower` / `dsh-router` / `dsh-crew` / `dsh-conductor` / `dsh-dispatch` / `dsh-relay` / `dsh-handoff` 均已被同领域插件占用。
+  - 包名/preset：`dsh-foremen` → `dsh-offload`；preset id `foremen` → `offload`（UI 名 `Foremen` → `Offload`）
+  - 设置 API：`/api/foremen/{state,config}` → `/api/offload/{state,config}`；请求头 `x-dsh-foremen-action` → `x-dsh-offload-action`
+  - 状态目录：`~/.dsh/foremen/` → `~/.dsh/offload/`；调试日志环境变量 `DSH_FOREMEN_DEBUG_FILE` → `DSH_OFFLOAD_DEBUG_FILE`
+  - 迁移：`cp -R ~/.dsh/foremen/. ~/.dsh/offload/`（`sessions.json` 原样拷入即续轮不断），随后删旧目录
+  - 领域词 `foreman`（工头）不变：工具名 `subagent_omp` / `subagent_foreman`、配置 `enabled` 列表、YAML `agents.d/*.yml` 语义均照旧
+- 中文模式标签改为「透传」「编排」（原「传声筒」「编排者」），UI 标题「工头（透传 / 编排）」。内部枚举值仍是 `relay` / `orchestrator`。
+
 ## 0.3.5
 
 - 修复执行链：`refreshForemen()` 之前从未被调用，`state.foremen` 永远为空，`subagent_omp` 报“未知工头 omp”。现在 apply 时启动加载，provider.start 与 subagent_foreman 都先 await `foremenReady`。

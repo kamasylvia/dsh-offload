@@ -21,23 +21,23 @@ function freshDir() {
 describe('writeConfig/readConfig', () => {
   it('往返一致', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'orchestrator', enabled: ['omp'], broadcast: { omp: false }, maxConcurrency: 2 });
+    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'] });
     const back = readConfig(dir);
     assert.equal(back.mode, 'orchestrator');
-    assert.deepEqual(back.enabled, ['omp']);
-    assert.equal(back.maxConcurrency, 2);
+    assert.equal(back.orchestratorStyle, 'cooperative');
+    assert.deepEqual(back.enabled, ['omp', 'pi']);
   });
 
-  it('缺省文件回默认（relay/omp/并发1）', () => {
+  it('缺省文件回默认（relay/独立/仅 omp）', () => {
     const back = readConfig(freshDir());
     assert.equal(back.mode, 'relay');
+    assert.equal(back.orchestratorStyle, 'independent');
     assert.deepEqual(back.enabled, ['omp']);
-    assert.equal(back.maxConcurrency, 1);
   });
 
   it('非法 mode 报错', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'relay', enabled: ['omp'], broadcast: {}, maxConcurrency: 1 });
+    writeConfig(dir, { mode: 'relay', enabled: ['omp'] });
     const { writeFileSync } = process.getBuiltinModule('node:fs');
     writeFileSync(join(dir, 'config.yml'), 'mode: bogus\n');
     assert.throws(() => readConfig(dir), /mode 非法/);

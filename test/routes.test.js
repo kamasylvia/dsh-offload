@@ -3,7 +3,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,10 +35,10 @@ function fakeState(dir) {
   };
 }
 
-function jsonRequest(method, body, headers = {}) {
+function jsonRequest(method, body, headers = {}, url = 'http://localhost/api/offload/state') {
   return {
     method,
-    url: 'http://localhost/api/foremen/state',
+    url,
     headers: { get: (k) => headers[k.toLowerCase()] ?? null },
     text: async () => (body === undefined ? '' : JSON.stringify(body)),
   };
@@ -60,8 +60,11 @@ describe('installRoutesDual', () => {
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
-    assert.equal(captured.length, 2);
-    assert.deepEqual(captured.map((r) => r.path).sort(), ['/api/foremen/config', '/api/foremen/state']);
+    assert.equal(captured.length, 7);
+    assert.deepEqual(
+      [...new Set(captured.map((r) => r.path))].sort(),
+      ['/api/offload/config', '/api/offload/gc', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/workers'],
+    );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
     assert.ok(status.some((s) => s.via === 'injected-connection-scope' && s.installed === true));
@@ -79,7 +82,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(injected, false);
-    assert.equal(captured.length, 2);
+    assert.equal(captured.length, 7);
   });
 
   it('两路皆无 → false + 落盘 miss（不抛）', () => {
@@ -104,7 +107,7 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const get = captured.find((r) => r.path === '/api/foremen/state');
+    const get = captured.find((r) => r.path === '/api/offload/state');
     const resp = await get.fetch(jsonRequest('GET'));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
@@ -118,22 +121,73 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const put = captured.find((r) => r.path === '/api/foremen/config');
+    const put = captured.find((r) => r.path === '/api/offload/config');
 
     // 无管理头 → 403
     const r403 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator' }));
     assert.equal(r403.status, 403);
 
     // 非法 mode → 400 且不写盘
-    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-foremen-action': '1', 'content-type': 'application/json' }));
+    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
     assert.equal(r400.status, 400);
     assert.equal(state.config.mode, 'relay');
 
     // 合法 → 200 + state 更新 + config.yml 落盘
-    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', maxConcurrency: 2 }, { 'x-dsh-foremen-action': '1', 'content-type': 'application/json' }));
+    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', orchestratorStyle: 'cooperative' }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
     assert.equal(r200.status, 200);
     assert.equal(state.config.mode, 'orchestrator');
-    assert.equal(state.config.maxConcurrency, 2);
+    assert.equal(state.config.orchestratorStyle, 'cooperative');
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /mode: orchestrator/);
+  });
+
+  it('加苦力：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.stateDir = dir;
+    // 热加载钩子：真实现由 refreshForemen 触发；此处只断言被调用。
+    const syncCalls = [];
+    state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const post = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('POST'));
+
+    const resp = await post.fetch(jsonRequest('POST', {
+      id: 'kilo',
+      def: { displayName: 'Kilo', command: 'kilo', spawnArgs: ['run'], resumeArgs: ['run', '--session', '{session}'] },
+    }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+
+    assert.equal(resp.status, 200);
+    const payload = JSON.parse(await resp.text());
+    assert.equal(payload.ok, true);
+    assert.deepEqual(payload.enabled, ['omp', 'kilo']);
+    // YAML 落盘 + enabled 写回 config.yml
+    assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /id: kilo/);
+    assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /- "kilo"/);
+    // 热注册被触发（无需重启）
+    assert.ok(syncCalls.length > 0, 'syncProviders 应被调用');
+    assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp', 'kilo']);
+  });
+
+  it('删苦力：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.config.enabled = ['omp', 'kilo'];
+    state.foremen.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
+    const syncCalls = [];
+    state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const del = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('DELETE'));
+
+    const resp = await del.fetch(jsonRequest('DELETE', undefined,
+      { 'x-dsh-offload-action': '1' }, 'http://localhost/api/offload/workers?id=kilo'));
+    assert.equal(resp.status, 200);
+    const payload = JSON.parse(await resp.text());
+    assert.deepEqual(payload.enabled, ['omp']);
+    assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /enabled:\n\s+- "omp"\n/);
+    assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp']);
   });
 });

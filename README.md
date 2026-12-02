@@ -5,11 +5,10 @@
 DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp / pi / codex / kilo / claude）。工头在后台闷头干，干完自动接回来继续聊——你的会话不会断，工头的记忆也不会丢。
 
 - **双模式**（设置页或右栏单选，默认透传）：透传下 preset 工具被 restrict 硬禁到只剩 `subagent_omp` + `subagent_foreman` + `ask_user_question`；编排模式下 DSH 可直接干活、拆子任务。
-- **工头**：内置仅 `omp`（会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮）。其余 CLI（pi/codex/kilo/claude/自定义）用户自写 `agents.d/*.yml`，走 `subagent_foreman` 分发（`foreman` 参数选工头）。
 - **工头**：内置仅 `omp`（会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮）。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `subagent_foreman` 分发（`foreman` 参数选工头）。苦力名称可选：留空跟外包的 agent 走，也可自定义/重命名。目录跟 orca 适配名单走（43 种；headless 已验证的直接用，其余标「待适配」占位）。
 - **模式热切**：改 `mode` 即时生效，**已开着的会话也立刻换**——`lib/prompt.js` watch `config.yml`，一变就对每个活跃 preset 会话重算 tool restrict、persona 与思考强度，不用新开会话、不用重启。
 - **热加载**：加/删苦力即时生效——`syncProviders` 撤销旧 provider、补注册新的，`subagent_foreman` 的描述与 `foreman` 参数说明同轮刷新（模型下一轮就看见新 id）。`sessions.json` 里已有会话保持原绑定。
-- **同一 CLI 可加多个**：扫描候选不再排除已存在的 CLI；加第二个 `omp` 自动分配 `omp-2`，两个苦力各走独立会话与独立串行队列。
+- **同一 CLI 可加多个**：扫描候选不再排除已存在的 CLI；加第二个 `omp` 自动分配 `omp-2`，两个苦力各走独立会话；苦力之间不限并发。
 - **记忆**：全在工头侧；DSH 只存 `sessions.json` 的 id 映射（原子写盘，重启还在）。
 - **两个入口**：设置模态框侧栏「外包」（`settings.section`，全量配置）+ 右栏「外包」标签页（`sidebarRightTabs` + `sidebar.right.pane.tab`，会话内切模式，点一下即落盘）+ 会话头部「外包」按钮（打开右栏页）。表单读 `GET /api/offload/state`、写 `PUT /api/offload/config`。
 
@@ -23,7 +22,7 @@ DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp / pi / codex / k
    ```
    `dsh.profile.bundles` 追加 `"dsh-offload"`。
 2. 重启桌面端。状态目录 `~/.dsh/offload/` 自动建出（`config.yml`/`agents.d/`）；之后设置页或右栏「外包」改模式/加删苦力都**即时生效**，不用再重启。
-3. 自配工头：设置页点「重新扫描」→ 下拉选 CLI 即加（自动纳入 enabled 并热注册，**不用重启**）；或手写 `~/.dsh/offload/agents.d/<id>.yml`（`[dir]` 复制 `agents.d/samples/*.yml` 改 `id`），文件热加载同样即时生效。
+3. 加苦力：设置页/右栏「外包」→「添加」→ 选本机 CLI 即加（自动纳入 enabled 并热注册，**不用重启**）。名称可留空（跟 CLI 默认名），也可当场填或事后「重命名」。
 4. 回滚：删上面两行，重启桌面端即回（本插件不写别处状态）。
 
 **回滚 = 卸载即回**：`sessions.json` 等只躺在 `~/.dsh/offload/`，删目录即清。
@@ -35,28 +34,27 @@ DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp / pi / codex / k
 1. **转交全链路（omp）**：在 Offload 会话发一句话任务，DSH 经 `subagent_omp` 转交；追问一句引用上文的，命中同一工头会话（续轮）。检查 `~/.dsh/offload/sessions.json` 有映射；**重启桌面端再追问，仍续轮**（持久化验证）。
 2. **restrict dump**：透传模式下模型可见工具只剩 `subagent_omp/subagent_foreman/ask_user_question`（切编排模式则全量）。
 3. **模式热切**：在一个已开着的 Offload 会话里，从右栏「外包」页（或设置页）把 `透传 → 编排`，不新开会话——**当前会话下一轮**即可直接干活（工具从 3 个变全量）。反向切回来同样即时。
-4. **重复加苦力**：设置页/右栏点「重新扫描」→ 下拉再选一次 `OMP`，得到 `omp-2`；两个 `omp` 行都在，各自「测试」可独立连通。
-5. **YAML 红线**：往 `agents.d/` 扔坏文件（如列表缩进错），桌面端日志报 `<文件>:<行>` 且 omp 派遣不受影响；修好即热加载。
-6. **mock**：`npm test`（`node --test test/*.test.js`）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、队列串行、config 往返、唯一 id 分配。
+4. **重复加苦力**：设置页/右栏点「添加」→ 再选一次 `OMP`，得到 `omp-2`；两个 `omp` 行都在，各自「测试」可独立连通。
+5. **改名**：任一苦力（含内置）点「重命名」，留空回落 CLI 默认名；改完即时生效。
+6. **mock**：`npm test`（`node --test test/*.test.js`）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
 
 ## resume 语义（已实测，打死不写死未测的）
 
 | 工头 | spawn | resume | 会话 id 来源 | 状态 |
 |---|---|---|---|---|
 | omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测 |
-| pi（样例） | `pi -p --mode json --model opencode-go/beam-free` | 同上 + `--session {session}` | 同左 | ✅ 已测（样例，需 `OPENCODE_API_KEY` 在环境） |
-| codex/kilo/claude（样例） | 见各样例 | 见各样例 | 见各样例 | ⚠️ experimental 未实测 |
+| pi（扫描目录） | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ✅ 已测（需显式 `--model`，见下） |
+| codex/kilo/claude（扫描目录） | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ⚠️ experimental 未实测 |
 
 pi 注意：默认模型名会过期，必须显式 `--model`；`~/.pi/agent/auth.json` 的 key 不认，必须 `export OPENCODE_API_KEY=…`（`omp token opencode-go --raw` 可取）再启动桌面端。
 
 ## 布局
 
-- `lib/index.js` — host：Config（手写 descriptor，零依赖）+ provider 注册（provider 名 = 工头 id）+ `subagent_foreman` 分发工具 + HTTP API + 广播 + 行/文件同源。
+- `lib/index.js` — host：Config（手写 descriptor，零依赖）+ provider 注册（provider 名 = 工头 id）+ `subagent_foreman` 分发工具 + HTTP API + 行/文件同源。
   `lib/schema.js` — Config 描述与校验（与真 schemastery 结构对拍，模块加载必不挂）。
 - `lib/prompt.js` — preset 行插件：persona 一句话 + relay restrict。
 - `lib/foremen.js` — YAML 加载/校验（错误必带文件:行）+ 二进制探测。
-- `lib/runner.js` — spawn/resume/答案提取 + 每苦力一条串行队列（固定并发 1，防本地单会话引擎过载）。
+- `lib/runner.js` — spawn/resume/答案提取（不限并发）。
 - `lib/store.js` — `config.yml`/`sessions.json` 读写（旧 `maxConcurrency`/`broadcast_*` 键读到即忽略）。
-- `lib/http.js` + `lib/client.js` — 设置页 API + 设置侧栏「工头」表单（`settings.section`）。
-- `agents.d/samples/` — pi（已测）/codex/kilo/claude（experimental）。
+- `lib/http.js` + `lib/client.js` — 设置页 API + 设置侧栏「外包」表单（`settings.section`）。
 - `lib/scan.js` — 本机 CLI 扫描目录（跟 orca 适配名单走 43 种：19 种 headless 已验证，24 种 `headless:false` 占位）+ 连通性测试。

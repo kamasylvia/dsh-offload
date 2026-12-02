@@ -23,6 +23,14 @@
 - **路由撞车不断链**：热重载/多 scope 并发 apply 时旧实例路由残留（`already registered`）只跳过该条后续 `test/gc/DELETE/PATCH` 照装；跳过名单记 `state.routeSkipped` 并落盘 `routes-status.json`。修 2026-12-02 实测「测试 404 `not found`」。
 - **测试失败不再误报保存失败**：新增 `testFailed` 文案；非 JSON 响应直接报 `HTTP <status> 非 JSON`。
 
+## 0.6.0
+
+- **「添加」按钮常驻**：不再依赖先扫描；点开就地列出本机 CLI 候选，选中即加；「重新扫描」移到「添加」右边，组头只留计数。
+- **苦力名称可选**：新增/改名都可留空，缺省跟外包的 agent（`command`）走；所有苦力行内可「重命名」（`PATCH /api/offload/workers`，内置改名种子 `agents.d/<id>.yml` 落盘）；内置「删除」置灰不可点。
+- **移除单苦力并发限制**：删掉 `ForemanQueue`，同一苦力的多个任务可并行；`sessions.json` 改为同步读-改-写防并发互覆。
+- **移除广播**：host 描述与 README 里的广播残留一并清掉（编排模式的合作模式已取代）。
+- **移除自配苦力**：不再展示 `agents.d/*.yml` 路径，删除包内 `agents.d/samples` 与 README；苦力统一由设置页添加。
+
 ## 0.5.0
 
 - **模式热切**：改 `mode` 立刻作用于**已开着的会话**，不再只对新会话生效。`lib/prompt.js` 现在 watch `config.yml`（120ms 去抖），一变就对每个活跃 offload 会话重算 tool restrict、persona 与思考强度（旧的 effect disposer 撤销，换新的）。

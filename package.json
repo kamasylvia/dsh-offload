@@ -32,8 +32,6 @@
   },
   "files": [
     "lib/*.js",
-    "agents.d/**/*.yml",
-    "agents.d/*.md",
     "cordis.patch.yml",
     "icon.svg",
     "README.md",
@@ -63,6 +61,5 @@
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.5.0"
   "version": "0.6.4"
 }

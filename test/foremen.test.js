@@ -1,9 +1,8 @@
 /**
- * foremen.js 单元测试：YAML 解析/校验的行号报错、内置定义、样例可加载。
+ * foremen.js 单元测试：YAML 解析/校验的行号报错、内置定义、名称可选。
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,11 +38,15 @@ describe('parseSimpleYaml', () => {
 
 describe('validateForemanDef', () => {
   it('缺失必填字段报错', () => {
-    assert.throws(() => validateForemanDef({ id: 'x' }, 'f.yml', 'id: x'), /f\.yml:.*displayName/);
+    assert.throws(() => validateForemanDef({ id: 'x' }, 'f.yml', 'id: x'), /f\.yml:.*command/);
   });
 
+  it('displayName 可选，缺省跟 command 走', () => {
+    const def = validateForemanDef({ id: 'x', command: 'mycli', spawnArgs: ['a'] }, 'f.yml', 'id: x');
+    assert.equal(def.displayName, 'mycli');
     assert.equal(def.headless, true);
   });
+
   it('headless:false 免 spawnArgs（orca 名单占位）', () => {
     const def = validateForemanDef({ id: 'x', command: 'mycli', headless: false }, 'f.yml', 'id: x');
     assert.equal(def.headless, false);
@@ -84,29 +87,6 @@ describe('builtinForemen', () => {
   it('仅 omp 内置', () => {
     const ids = builtinForemen().map((f) => f.id);
     assert.deepEqual(ids, ['omp']);
-  });
-});
-
-describe('samples', () => {
-  it('agents.d/samples 全可解析校验（含 experimental 标记）', async () => {
-    const { readdirSync } = await import('node:fs');
-    const files = readdirSync(join(root, 'agents.d', 'samples')).filter((f) => f.endsWith('.yml')).sort();
-    assert.ok(files.length >= 4, `样例过少: ${files}`);
-    for (const f of files) {
-      const file = join(root, 'agents.d', 'samples', f);
-      const text = readFileSync(file, 'utf8');
-      const def = validateForemanDef(parseSimpleYaml(text, file), file, text);
-      assert.match(def.id, /^[a-z0-9][a-z0-9-]*$/);
-      if (def.id !== 'pi') assert.equal(def.experimental, true, `${f} 非 pi 必须标 experimental`);
-    }
-  });
-
-  it('pi 样例为已实测语义（--session 续轮）', () => {
-    const file = join(root, 'agents.d', 'samples', 'pi.yml');
-    const text = readFileSync(file, 'utf8');
-    const def = validateForemanDef(parseSimpleYaml(text, file), file, text);
-    assert.ok(def.resumeArgs.includes('--session'));
-    assert.ok(def.resumeArgs.includes('{session}'));
   });
 });
 

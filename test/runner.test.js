@@ -1,10 +1,10 @@
 /**
- * runner.js 单元测试：会话 id 提取、答案提取、队列串行。
+ * runner.js 单元测试：会话 id 提取、答案提取、派遣。
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dispatch, extractAnswer, extractSessionId, ForemanQueue } from '../lib/runner.js';
+import { dispatch, extractAnswer, extractSessionId, taskInput } from '../lib/runner.js';
 
 const SESSION_LINE = '{"type":"session","version":3,"id":"01a2308f-abc","timestamp":"2026-12-01T07:44:13.816Z","cwd":"/tmp"}';
 const AGENT_END = (text) => JSON.stringify({
@@ -47,38 +47,6 @@ describe('extractAnswer', () => {
 
   it('非 JSON 行跳过', () => {
     assert.equal(extractAnswer('banner\n' + AGENT_END('ok'), 'agent_end'), 'ok');
-  });
-});
-
-describe('ForemanQueue', () => {
-  it('默认串行（后任务等前任务）', async () => {
-    const q = new ForemanQueue(1);
-    const order = [];
-    const slow = q.run(async () => {
-      await new Promise((r) => setTimeout(r, 50));
-      order.push('slow');
-      return 1;
-    });
-    const fast = q.run(async () => {
-      order.push('fast');
-      return 2;
-    });
-    assert.deepEqual(await Promise.all([slow, fast]), [1, 2]);
-    assert.deepEqual(order, ['slow', 'fast']);
-  });
-
-  it('maxConcurrency=2 可并行', async () => {
-    const q = new ForemanQueue(2);
-    let concurrent = 0;
-    let peak = 0;
-    const job = () => q.run(async () => {
-      concurrent++;
-      peak = Math.max(peak, concurrent);
-      await new Promise((r) => setTimeout(r, 20));
-      concurrent--;
-    });
-    await Promise.all([job(), job()]);
-    assert.equal(peak, 2);
   });
 });
 

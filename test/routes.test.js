@@ -27,15 +27,19 @@ function fakeState(dir) {
     ctx: {},
     logger,
     stateDir: dir,
-    config: { mode: 'relay', enabled: ['omp'], broadcast: {}, maxConcurrency: 1 },
+    config: { mode: 'relay', enabled: ['omp'] },
     foremen: new Map([['omp', {
       id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin', experimental: false,
       spawnArgs: ['-p', '--mode', 'json'], resumeArgs: ['-p', '--mode', 'json', '--resume', '{session}'],
       answerSelector: 'agent_end', probeArgs: ['--version'],
     }]]),
+    foreman(id) {
+      const def = this.foremen.get(id);
+      if (!def) throw new Error(`subagent-offload: 未知工头 "${id}"`);
+      return def;
+    },
     probes: { omp: { ok: true, version: 'omp v19.3.0' } },
     loadErrors: [],
-    queues: new Map(),
   };
 }
 
@@ -64,7 +68,7 @@ describe('installRoutesDual', () => {
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
-    assert.equal(captured.length, 7);
+    assert.equal(captured.length, 8);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
       ['/api/offload/config', '/api/offload/gc', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/worker/remove', '/api/offload/worker/rename', '/api/offload/workers'],
@@ -86,7 +90,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(injected, false);
-    assert.equal(captured.length, 7);
+    assert.equal(captured.length, 8);
   });
 
   it('两路皆无 → false + 落盘 miss（不抛）', () => {
@@ -253,6 +257,54 @@ describe('路由全链路', () => {
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /enabled:\n\s+- "omp"\n/);
     assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp']);
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
+  });
+
+  it('重命名苦力：改 YAML displayName 并热加载', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.foremen.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
+    state.foremenReady = Promise.resolve();
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\ndisplayName: "Kilo"\nspawnArgs:\n  - "run"\n', 'utf8');
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const patch = captured.find((r) => r.path === '/api/offload/worker/rename');
+
+    const resp = await patch.fetch(jsonRequest('POST', { id: 'kilo', displayName: '二号苦力' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /displayName: "二号苦力"/);
+  });
+
+  it('重命名内置苦力：种子 YAML 落盘并热加载', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const patch = captured.find((r) => r.path === '/api/offload/worker/rename');
+    const resp = await patch.fetch(jsonRequest('POST', { id: 'omp', displayName: '主苦力' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    assert.match(readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'), /displayName: "主苦力"/);
+  });
+
+  it('POST /test 落盘 health.json（绿点只认实测）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    // `true` 秒退无输出：不断言连通只断言落盘（无网络无费用）。
+    state.foremen.set('fake', {
+      id: 'fake', displayName: 'Fake', command: 'true', source: 'custom',
+      spawnArgs: [], resumeArgs: [], answerSelector: 'agent_end', probeArgs: ['--version'],
+    });
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const test = captured.find((r) => r.path === '/api/offload/test');
+    const resp = await test.fetch(jsonRequest('POST', { id: 'fake' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    const health = JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8'));
+    assert.equal(typeof health.fake.ok, 'boolean');
+    assert.ok(health.fake.at);
   });
 });
 

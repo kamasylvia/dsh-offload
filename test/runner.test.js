@@ -107,3 +107,26 @@ describe('dispatch', () => {
     assert.equal(outcome.spawnError ?? outcome.exitCode !== 0, true);
   });
 });
+
+describe('taskInput', () => {
+  it('缺省走 stdin（omp/pi 系）', () => {
+    assert.deepEqual(taskInput({ messageVia: 'stdin' }, ['-p'], 'hi'), { args: ['-p'], stdinText: 'hi' });
+  });
+  it('argv 系任务追加为位置参数且 stdin 置空（kilo 系）', () => {
+    assert.deepEqual(
+      taskInput({ messageVia: 'argv' }, ['run', '--format', 'json'], 'hi'),
+      { args: ['run', '--format', 'json', 'hi'], stdinText: '' },
+    );
+  });
+});
+
+describe('headless 守卫', () => {
+  it('dispatch：headless:false 直接拒单不起子进程', async () => {
+    const outcome = await dispatch(
+      { id: 'x', command: 'no-such-cmd-xyz', spawnArgs: [], resumeArgs: [], headless: false },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 5000 },
+    );
+    assert.equal(outcome.spawnError, true);
+    assert.match(outcome.stderrTail, /尚未适配/);
+  });
+});

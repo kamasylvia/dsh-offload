@@ -1,4 +1,27 @@
 # Changelog
+## 0.6.4
+
+- **增/删苦力清旧健康账**：`dropHealth`——重加回来的同 id 苦力不再复活上次的红/绿，先显示未知（修“没测试就显示 fail”）；删苦力人走账清。
+- **测试中该卡其它控件全灰**：`running` 时重命名/删除/开关一并 disabled（之前只灰测试按钮）。
+- **无答案报错附事件类型**：`collectEventTypes` 把该 CLI 输出里出现过的事件 type 全列出来改 `answerSelector` 不用再猜；kilo `sessionIdPattern` 改大写 D（SDK 里两处独立引用 `part.sessionID`/`properties.sessionID`）。
+
+## 0.6.3
+
+- **改名/删除走独立 path**：宿主按 path 去重注册，同 path 多 method（POST/PATCH/DELETE 共用 `/api/offload/workers`）后注册的永撞车——重启也好不了。改名 `POST /api/offload/worker/rename`、删除 `POST /api/offload/worker/remove`，id 走 JSON body；对照测试加 path 唯一断言。修重启后依然删不掉 kilo。
+- **增/删苦力清旧健康账**：`dropHealth`——重加回来的同 id 苦力不再复活上次的红/绿，先显示未知（修“没测试就显示 fail”）；删苦力人走账清。
+- **测试中该卡其它控件全灰**：`running` 时重命名/删除/开关一并 disabled（之前只灰测试按钮）。
+
+## 0.6.2
+
+- **绿点只认实测**：`--version` 探针只证明二进制存在不再点绿灯；没点过「测试」的苦力一律显示未知（`health.json` 无记录）；点过才跟实测结果走二进制没了则判不可用。实测结果落盘 `health.json`（`recordTestResults`）设置页重进/重启还在并回显上次结果；测完当场合并 `lastTest` 不用重进。
+- **kilo/opencode 任务走位置参数**：`kilo run` 只认 argv，任务走 stdin 等于发空任务（退 0 无答案）；新增 `messageVia: argv`（`taskInput` 派遣与连通性测试同走），目录里 kilo/opencode 模板已改；`testConnectivity` 无答案报错附输出首行，下次一眼区分环境/适配。存量 `kilo.yml` 需删掉重加（或手加一行 `messageVia: argv`）。
+- **全目录适配审计**：codex resume 补 `-`（否则续轮任务丢失）+ `answerSelector` 改 `item.completed`（`--json` 无 `thread_end` 事件，源码核对）；claude 答案改 `assistant` 事件（`result` 事件无 text）；crush/amp 去掉不存在的 `-p`（`run`/`-x`，源码与文档核对）；goose/copilot/gemini/qwen/cursor-agent 切 `messageVia: argv`（`-t`/`-p` 必须带值，man 页与官方文档核对）。未装的 8 个仍标 experimental，待真机点「测试」验证。对照测试锁进 `test/scan.test.js` 的目录审计用例。
+- **苦力名单跟 orca 走**：目录对齐 orca 适配名单（43 种；`devin` 云端无本地 CLI、`claude-agent-teams` 走 `orca claude-teams` 编排故不收录）。新增 prime-agent/cline/hermes/opencode2/grok（`--help`/文档已核：prime-agent 同 pi stdin，cline 裸位置参数，hermes `-z` 脚本模式，opencode2 同 opencode，grok `-p`+argv）；其余 24 种（codebuddy/openclaude/autohand/ante/trae/mimo-code/qoder/qoder-cn/antigravity/kiro/aug/freebuff/codebuff/command-code/continue/droid/kimi/mistral-vibe/rovo/openclaw/muse/dsh/zcode/jcode）以 `headless:false` 占位——扫得出、加得进、跑起来直接拒单（不起子进程不 hanging），UI 标「待适配」。`qwen/cursor` 二进制名与 orca resume 表对拍一致（`qwen`/`cursor-agent`），copilot/prime-agent/qwen resume 补 orca 同款参数。
+
+## 0.6.1
+
+- **路由撞车不断链**：热重载/多 scope 并发 apply 时旧实例路由残留（`already registered`）只跳过该条后续 `test/gc/DELETE/PATCH` 照装；跳过名单记 `state.routeSkipped` 并落盘 `routes-status.json`。修 2026-12-02 实测「测试 404 `not found`」。
+- **测试失败不再误报保存失败**：新增 `testFailed` 文案；非 JSON 响应直接报 `HTTP <status> 非 JSON`。
 
 ## 0.5.0
 

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { installRoutesDual } from '../lib/index.js';
+import { installRoutesDual, snapshot } from '../lib/index.js';
 
 const logger = { info() {}, warn() {}, error() {} };
 
@@ -28,7 +28,11 @@ function fakeState(dir) {
     logger,
     stateDir: dir,
     config: { mode: 'relay', enabled: ['omp'], broadcast: {}, maxConcurrency: 1 },
-    foremen: new Map([['omp', { id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin', experimental: false }]]),
+    foremen: new Map([['omp', {
+      id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin', experimental: false,
+      spawnArgs: ['-p', '--mode', 'json'], resumeArgs: ['-p', '--mode', 'json', '--resume', '{session}'],
+      answerSelector: 'agent_end', probeArgs: ['--version'],
+    }]]),
     probes: { omp: { ok: true, version: 'omp v19.3.0' } },
     loadErrors: [],
     queues: new Map(),
@@ -63,7 +67,7 @@ describe('installRoutesDual', () => {
     assert.equal(captured.length, 7);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
-      ['/api/offload/config', '/api/offload/gc', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/workers'],
+      ['/api/offload/config', '/api/offload/gc', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/worker/remove', '/api/offload/worker/rename', '/api/offload/workers'],
     );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
@@ -91,13 +95,52 @@ describe('installRoutesDual', () => {
     const rawCtx = {
       get connection() { throw new Error('cannot get property "connection" without inject'); },
       get() { throw new Error('cannot get property "connection" without inject'); },
-      inject: () => {},
+      inject: () => {}
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, false);
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => /without inject/.test(s.error ?? '')));
     assert.ok(status.every((s) => s.installed !== true));
+  });
+
+  it('旧实例路由残留导致撞车 → 跳过该条不断链（test/gc 照装）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    // 模拟 01:07 现场：workers POST 已被旧实例占用，register 抛 already registered。
+    const conn = {
+      fetch: {
+        register({ path, methods, fetch }) {
+          if (path === '/api/offload/workers') {
+            throw new Error(`connection: exact Fetch route "${path}" is already registered`);
+          }
+          captured.push({ path, methods, fetch });
+          return () => {};
+        },
+      },
+    };
+    const ok = installRoutesDual({ connection: conn }, state, logger, dir);
+    assert.equal(ok, true);
+    const paths = captured.map((r) => r.path);
+    assert.ok(paths.includes('/api/offload/test'), 'test 路由必须装上');
+    assert.ok(paths.includes('/api/offload/gc'), 'gc 路由必须装上');
+    assert.ok(state.routeSkipped.some((s) => s.includes('/api/offload/workers')), '跳过名单必须记录');
+    const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
+    assert.ok(status.some((s) => s.installed === true && (s.skipped ?? []).some((x) => x.includes('/api/offload/workers'))));
+  });
+
+  it('宿主按 path 去重：同一 path 只注册一次（改名/删除走独立 path）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    const rawCtx = {
+      connection: fakeConnection(captured),
+      inject: () => {},
+    };
+    assert.equal(installRoutesDual(rawCtx, state, logger, dir), true);
+    const paths = captured.map((r) => r.path);
+    assert.equal(new Set(paths).size, paths.length, 'path 重复注册宿主必撞车');
   });
 });
 
@@ -166,6 +209,25 @@ describe('路由全链路', () => {
     // 热注册被触发（无需重启）
     assert.ok(syncCalls.length > 0, 'syncProviders 应被调用');
     assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp', 'kilo']);
+    // 增苦力清旧健康账单独测（见下）。
+  });
+
+  it('增苦力清旧健康账：重加回来先显示未知', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.stateDir = dir;
+    state.syncProviders = () => {};
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const post = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('POST'));
+    // 预埋一条陈旧失败记录（之前删掉的同名苦力留下的）。
+    writeFileSync(join(dir, 'health.json'), JSON.stringify({ kilo: { ok: false, error: 'old' } }));
+    const resp = await post.fetch(jsonRequest('POST', {
+      id: 'kilo',
+      def: { displayName: 'Kilo', command: 'kilo', spawnArgs: ['run'], resumeArgs: [] },
+    }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
   });
 
   it('删苦力：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
@@ -177,17 +239,50 @@ describe('路由全链路', () => {
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
+    writeFileSync(join(dir, 'health.json'), JSON.stringify({ kilo: { ok: false, error: 'old' } }));
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('DELETE'));
+    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
 
-    const resp = await del.fetch(jsonRequest('DELETE', undefined,
-      { 'x-dsh-offload-action': '1' }, 'http://localhost/api/offload/workers?id=kilo'));
+    const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
     assert.deepEqual(payload.enabled, ['omp']);
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /enabled:\n\s+- "omp"\n/);
     assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp']);
+    assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
+  });
+});
+
+describe('绿点语义', () => {
+  function snapState(dir, probes, health) {
+    if (health) writeFileSync(join(dir, 'health.json'), JSON.stringify(health));
+    return {
+      config: { mode: 'relay', enabled: ['omp'] },
+      foremen: new Map([['omp', { id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin' }]]),
+      probes, loadErrors: [],
+      stateDir: dir,
+    };
+  }
+  it('二进制在但没测过 → 未知（null）不显示可用', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
+    const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
+    assert.equal(snap.foremen[0].ok, null);
+    assert.equal(snap.foremen[0].lastTest, null);
+  });
+  it('测过 → 跟实测结果走', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
+    const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } },
+      { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
+    assert.equal(snap.foremen[0].ok, true);
+    assert.equal(snap.foremen[0].lastTest.answer, 'ok');
+  });
+  it('二进制没了 → 不可用（无视旧实测）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
+    const snap = snapshot(snapState(dir, { omp: { ok: false, version: 'spawn ENOENT' } },
+      { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
+    assert.equal(snap.foremen[0].ok, false);
   });
 });

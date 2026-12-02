@@ -60,6 +60,47 @@ describe('uniqueId', () => {
   });
 });
 
+describe('CLI_CATALOG 适配审计（2026-12-02 实测/源码核对）', () => {
+  const byId = Object.fromEntries(CLI_CATALOG.map((c) => [c.id, c]));
+  it('argv 系：任务必须走位置参数（stdin 会被忽略或报错）', () => {
+    for (const id of ['kilo', 'opencode', 'gemini', 'qwen', 'cursor-agent', 'copilot', 'amp', 'crush', 'goose']) {
+      assert.equal(byId[id].messageVia, 'argv', `${id} 必须 messageVia: argv`);
+    }
+    // -p 必须紧跟值：copilot 的 -s 只能放 -p 前面否则被当 prompt 吞掉。
+    assert.deepEqual(byId.copilot.spawnArgs, ['-s', '-p']);
+  });
+  it('codex：resume 必须带 - 否则续轮任务丢失；--json 无 thread_end 事件', () => {
+    assert.ok(byId.codex.resumeArgs.includes('-'), 'resume 必须显式 - 读 stdin');
+    assert.equal(byId.codex.answerSelector, 'item.completed');
+  });
+  it('claude：答案在 assistant 事件不在 result 事件', () => {
+    assert.equal(byId.claude.answerSelector, 'assistant');
+  });
+  it('crush/amp：run 系无 -p 旗（源码/文档核对）', () => {
+    assert.deepEqual(byId.crush.spawnArgs, ['run']);
+    assert.deepEqual(byId.amp.spawnArgs, ['-x']);
+  });
+  it('orca 名单全覆盖：新增 5 可用 + 24 占位（devin/claude-agent-teams 除外）', () => {
+    for (const id of ['prime-agent', 'cline', 'hermes', 'opencode2', 'grok']) {
+      assert.ok(byId[id] && byId[id].headless !== false, `${id} 应为可用条目`);
+    }
+    for (const id of ['codebuddy', 'openclaude', 'autohand', 'ante', 'trae', 'mimo-code',
+      'qoder', 'qoder-cn', 'antigravity', 'kiro', 'aug', 'freebuff', 'codebuff',
+      'command-code', 'continue', 'droid', 'kimi', 'mistral-vibe', 'rovo', 'openclaw',
+      'muse', 'dsh', 'zcode', 'jcode']) {
+      assert.ok(byId[id], `缺 orca 名单：${id}`);
+      assert.equal(byId[id].headless, false, `${id} 未验证 headless 必须占位`);
+      assert.equal(byId[id].experimental, true);
+    }
+    // 占位项 YAML 写盘读回应保留 headless:false。
+    const text = toYaml({ ...byId.trae, version: '1.0' });
+    assert.match(text, /headless: false/);
+    const def = validateForemanDef(parseSimpleYaml(text, 't.yml'), 't.yml', text);
+    assert.equal(def.headless, false);
+    assert.deepEqual(def.spawnArgs, []);
+  });
+});
+
 describe('toYaml', () => {
   it('生成的 YAML 能被现有解析器读回并校验通过', () => {
     const cli = {
@@ -95,11 +136,27 @@ describe('toYaml', () => {
     const def = validateForemanDef(parsed, 'x.yml', text);
     assert.deepEqual(def.resumeArgs, []);
   });
+
+  it('messageVia argv 写盘读回（kilo 系位置参数）', () => {
+    const text = toYaml({
+      id: 'k', displayName: 'K', command: 'k', experimental: true, messageVia: 'argv',
+      spawnArgs: ['run'], resumeArgs: [], answerSelector: 'agent_end',
+    });
+    assert.match(text, /messageVia: argv/);
+    const def = validateForemanDef(parseSimpleYaml(text, 'k.yml'), 'k.yml', text);
+    assert.equal(def.messageVia, 'argv');
+  });
 });
 
 describe('testConnectivity', () => {
   // 用 node 自身当假 CLI：读 stdin、吐一行 JSONL 模拟 agent_end。
   const fakeCli = (script) => ({ command: process.execPath, spawnArgs: ['-e', script] });
+
+  it('headless:false 直接失败不起子进程', async () => {
+    const r = await testConnectivity({ id: 'x', command: 'no-such-cmd-xyz', headless: false }, { timeoutMs: 5000 });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /尚未适配/);
+  });
 
   it('正常返回 → ok=true 且解析出答案', async () => {
     const def = fakeCli('process.stdin.on("data",()=>{});process.stdin.on("end",()=>console.log(JSON.stringify({type:"agent_end",text:"hello"})))');
@@ -107,6 +164,17 @@ describe('testConnectivity', () => {
     assert.equal(r.ok, true);
     assert.match(r.answer, /hello/);
     assert.equal(r.timedOut, undefined);
+  });
+
+  it('messageVia argv：任务走位置参数（kilo 系）', async () => {
+    const def = {
+      command: process.execPath,
+      spawnArgs: ['-e', 'console.log(JSON.stringify({type:"agent_end",text:process.argv.slice(1).join(" ")}))'],
+      messageVia: 'argv',
+    };
+    const r = await testConnectivity(def, { timeoutMs: 10000 });
+    assert.equal(r.ok, true);
+    assert.match(r.answer, /Reply with exactly: ok/);
   });
 
   it('非零退出 → ok=false 并带 exit code', async () => {
@@ -134,6 +202,13 @@ describe('testConnectivity', () => {
     const r = await testConnectivity(def, { timeoutMs: 10000 });
     assert.equal(r.ok, false);
     assert.match(r.error, /没解析出答案/);
+  });
+
+  it('无答案报错附事件类型（改 answerSelector 不用猜）', async () => {
+    const def = fakeCli('console.log(JSON.stringify({type:"step_start",part:{}}));console.log(JSON.stringify({type:"step_done",part:{}}))');
+    const r = await testConnectivity(def, { timeoutMs: 10000 });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /事件类型：step_start\|step_done/);
   });
 
   it('纯文本输出（非 JSONL CLI）也能识别为连通', async () => {

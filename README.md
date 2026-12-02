@@ -6,6 +6,7 @@ DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp / pi / codex / k
 
 - **双模式**（设置页或右栏单选，默认透传）：透传下 preset 工具被 restrict 硬禁到只剩 `subagent_omp` + `subagent_foreman` + `ask_user_question`；编排模式下 DSH 可直接干活、拆子任务。
 - **工头**：内置仅 `omp`（会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮）。其余 CLI（pi/codex/kilo/claude/自定义）用户自写 `agents.d/*.yml`，走 `subagent_foreman` 分发（`foreman` 参数选工头）。
+- **工头**：内置仅 `omp`（会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮）。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `subagent_foreman` 分发（`foreman` 参数选工头）。苦力名称可选：留空跟外包的 agent 走，也可自定义/重命名。目录跟 orca 适配名单走（43 种；headless 已验证的直接用，其余标「待适配」占位）。
 - **模式热切**：改 `mode` 即时生效，**已开着的会话也立刻换**——`lib/prompt.js` watch `config.yml`，一变就对每个活跃 preset 会话重算 tool restrict、persona 与思考强度，不用新开会话、不用重启。
 - **热加载**：加/删苦力即时生效——`syncProviders` 撤销旧 provider、补注册新的，`subagent_foreman` 的描述与 `foreman` 参数说明同轮刷新（模型下一轮就看见新 id）。`sessions.json` 里已有会话保持原绑定。
 - **同一 CLI 可加多个**：扫描候选不再排除已存在的 CLI；加第二个 `omp` 自动分配 `omp-2`，两个苦力各走独立会话与独立串行队列。
@@ -58,3 +59,4 @@ pi 注意：默认模型名会过期，必须显式 `--model`；`~/.pi/agent/aut
 - `lib/store.js` — `config.yml`/`sessions.json` 读写（旧 `maxConcurrency`/`broadcast_*` 键读到即忽略）。
 - `lib/http.js` + `lib/client.js` — 设置页 API + 设置侧栏「工头」表单（`settings.section`）。
 - `agents.d/samples/` — pi（已测）/codex/kilo/claude（experimental）。
+- `lib/scan.js` — 本机 CLI 扫描目录（跟 orca 适配名单走 43 种：19 种 headless 已验证，24 种 `headless:false` 占位）+ 连通性测试。

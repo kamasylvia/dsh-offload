@@ -42,6 +42,22 @@ describe('validateForemanDef', () => {
     assert.throws(() => validateForemanDef({ id: 'x' }, 'f.yml', 'id: x'), /f\.yml:.*displayName/);
   });
 
+    assert.equal(def.headless, true);
+  });
+  it('headless:false 免 spawnArgs（orca 名单占位）', () => {
+    const def = validateForemanDef({ id: 'x', command: 'mycli', headless: false }, 'f.yml', 'id: x');
+    assert.equal(def.headless, false);
+    assert.deepEqual(def.spawnArgs, []);
+  });
+
+  it('messageVia 缺省 stdin，非法值报错', () => {
+    const def = validateForemanDef({ id: 'x', command: 'c', spawnArgs: ['a'] }, 'f.yml', 'id: x');
+    assert.equal(def.messageVia, 'stdin');
+    assert.throws(
+      () => validateForemanDef({ id: 'x', command: 'c', spawnArgs: ['a'], messageVia: 'pipe' }, 'f.yml', 'id: x'),
+      /messageVia.*stdin \| argv/,
+    );
+  });
   it('非法 id 报错', () => {
     assert.throws(
       () => validateForemanDef({ id: 'Bad', displayName: 'X', command: 'c', spawnArgs: ['a'] }, 'f.yml', 'id: Bad'),

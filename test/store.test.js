@@ -8,8 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  dropHealth,
   readConfig,
+  readHealth,
   readSessions,
+  recordTestResults,
   writeConfig,
   writeSessions,
 } from '../lib/store.js';
@@ -51,5 +54,32 @@ describe('sessions', () => {
     const back = readSessions(dir);
     assert.equal(back['session:abc::omp'].foremanSession, '01a2');
     assert.match(readFileSync(join(dir, 'sessions.json'), 'utf8'), /01a2/);
+  });
+});
+
+describe('health', () => {
+  it('缺省空表', () => {
+    assert.deepEqual(readHealth(freshDir()), {});
+  });
+  it('recordTestResults 落盘回读（含 at）', () => {
+    const dir = freshDir();
+    const back = recordTestResults(dir, [
+      { id: 'omp', ok: true, ms: 5123, answer: 'ok' },
+      { id: 'kilo', ok: false, ms: 200, error: 'boom' },
+      null,
+    ]);
+    assert.equal(back.omp.ok, true);
+    assert.equal(back.omp.ms, 5123);
+    assert.ok(back.omp.at);
+    assert.equal(back.kilo.ok, false);
+    assert.equal(readHealth(dir).kilo.error, 'boom');
+  });
+  it('dropHealth 删单条（增/删苦力清旧账）', () => {
+    const dir = freshDir();
+    recordTestResults(dir, [{ id: 'kilo', ok: false, ms: 100, error: 'x' }]);
+    assert.ok(readHealth(dir).kilo);
+    dropHealth(dir, 'kilo');
+    assert.equal(readHealth(dir).kilo, undefined);
+    dropHealth(dir, 'kilo'); // 幂等：没有也不抛
   });
 });

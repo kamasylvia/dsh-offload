@@ -4,12 +4,11 @@
 - **增/删苦力清旧健康账**：`dropHealth`——重加回来的同 id 苦力不再复活上次的红/绿，先显示未知（修“没测试就显示 fail”）；删苦力人走账清。
 - **测试中该卡其它控件全灰**：`running` 时重命名/删除/开关一并 disabled（之前只灰测试按钮）。
 - **无答案报错附事件类型**：`collectEventTypes` 把该 CLI 输出里出现过的事件 type 全列出来改 `answerSelector` 不用再猜；kilo `sessionIdPattern` 改大写 D（SDK 里两处独立引用 `part.sessionID`/`properties.sessionID`）。
+- **设置页底显示插件版本**：`GET state` 带 `pluginVersion`，底部「已绑定会话」行后缀 `· vX.Y.Z`，一眼确认宿主跑的是哪版。
 
 ## 0.6.3
 
-- **改名/删除走独立 path**：宿主按 path 去重注册，同 path 多 method（POST/PATCH/DELETE 共用 `/api/offload/workers`）后注册的永撞车——重启也好不了。改名 `POST /api/offload/worker/rename`、删除 `POST /api/offload/worker/remove`，id 走 JSON body；对照测试加 path 唯一断言。修重启后依然删不掉 kilo。
-- **增/删苦力清旧健康账**：`dropHealth`——重加回来的同 id 苦力不再复活上次的红/绿，先显示未知（修“没测试就显示 fail”）；删苦力人走账清。
-- **测试中该卡其它控件全灰**：`running` 时重命名/删除/开关一并 disabled（之前只灰测试按钮）。
+- **改名/删除走独立 path**：宿主按 path 去重注册，同 path 多 method（POST/PATCH/DELETE 共用 `/api/offload/workers`）后注册的永撞车——重启也好不了。改名 `POST /api/offload/worker/rename`、删除 `POST /api/offload/worker/remove`，id 走 JSON body；对照测试加 path 唯一断言。修重启后依然删不掉 kilo.
 
 ## 0.6.2
 

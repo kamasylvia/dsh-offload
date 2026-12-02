@@ -205,11 +205,13 @@ describe('路由全链路', () => {
       proxyUrl: 'http://127.0.0.1:10809',
       proxyForemen: { omp: true },
       modelForemen: { omp: 'foo/bar' },
+      effortForemen: { omp: 'high' },
     }, head));
     assert.equal(ok.status, 200);
     assert.equal(state.config.proxyUrl, 'http://127.0.0.1:10809');
     assert.deepEqual(state.config.proxyForemen, { omp: true });
     assert.deepEqual(state.config.modelForemen, { omp: 'foo/bar' });
+    assert.deepEqual(state.config.effortForemen, { omp: 'high' });
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
   });
 

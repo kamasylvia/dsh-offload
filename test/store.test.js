@@ -106,11 +106,12 @@ describe('proxy', () => {
   });
   it('config.yml 往返保留代理与模型配置', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], proxyUrl: 'socks5://127.0.0.1:1080', proxyForemen: { omp: true }, modelForemen: { omp: 'm' } });
+    writeConfig(dir, { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], proxyUrl: 'socks5://127.0.0.1:1080', proxyForemen: { omp: true }, modelForemen: { omp: 'm' }, effortForemen: { omp: 'high' } });
     const back = readConfig(dir);
     assert.equal(back.proxyUrl, 'socks5://127.0.0.1:1080');
     assert.deepEqual(back.proxyForemen, { omp: true });
     assert.deepEqual(back.modelForemen, { omp: 'm' });
+    assert.deepEqual(back.effortForemen, { omp: 'high' });
   });
   it('非法 proxyForemen/modelForemen 报错带文件行', () => {
     const dir = freshDir();

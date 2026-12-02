@@ -88,6 +88,32 @@ describe('taskInput', () => {
   });
 });
 
+describe('model 透传', () => {
+  it('有 modelArgs：拼进 argv（首轮 + 续轮都拼）', async () => {
+    const outcome = await dispatch(
+      {
+        id: 'fake', command: process.execPath, spawnArgs: ['-e', 'console.log(JSON.stringify({type:"agent_end",text:process.argv.slice(1).join(" ")}))', '--'],
+        resumeArgs: [], modelArgs: ['--model', '{model}'], messageVia: 'argv',
+        sessionIdPattern: DEFAULT_PATTERN, answerSelector: 'agent_end', env: {},
+      },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 5000, model: 'foo/bar' },
+    );
+    assert.equal(outcome.exitCode, 0);
+    assert.match(outcome.answer, /--model foo\/bar/);
+  });
+  it('无 modelArgs 传 model：拒单并报清楚', async () => {
+    const outcome = await dispatch(
+      {
+        id: 'x', command: 'no-such-cmd-xyz', spawnArgs: [], resumeArgs: [],
+        sessionIdPattern: DEFAULT_PATTERN, answerSelector: 'agent_end', env: {},
+      },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 5000, model: 'foo/bar' },
+    );
+    assert.equal(outcome.spawnError, true);
+    assert.match(outcome.stderrTail, /不支持透传模型/);
+  });
+});
+
 describe('headless 守卫', () => {
   it('dispatch：headless:false 直接拒单不起子进程', async () => {
     const outcome = await dispatch(

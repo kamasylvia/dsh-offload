@@ -1,4 +1,10 @@
 # Changelog
+## 0.6.6
+
+- **调用 CLI 的代理本插件自己配**：`proxyUrl` 统一地址 + 每苦力开关（`proxyForemen[id]`），开关缺省跟随“有地址即走代理”；只注入 CLI 子进程 env（标准六件套），不碰 DSH 的代理。`mergeConfig`/热加载/watcher 全透传；测试走同 env，测出来即跑起来。
+- **模型透传给 CLI**：`subagent_foreman` 加可选 `model` 参数（首项缺省空串 = 不传用 CLI 默认）；卡片行内下拉（input + datalist，首项不传）配默认模型，测试/派遣都带。目录给 17 个可用 CLI 补 `modelArgs`（codex 用 `-m`），amp/crush 不支持传了直接拒单报错。
+- **不支持传模型测试报清楚**：`POST /test` 带 model 时该苦力无 `modelArgs` 直接 fail（`清空模型再测`），不 hanging。
+
 ## 0.6.5
 
 - **kilo 答案事件定死 `text`**：真机实测事件表 `step_start|text|step_finish`（`health.json` 落盘为证），`answerSelector: text`；`sessionIdPattern` 已是大写 D（首行顶层就有 `"sessionID":"ses_…"`）。

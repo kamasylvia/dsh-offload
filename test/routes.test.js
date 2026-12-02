@@ -187,6 +187,32 @@ describe('路由全链路', () => {
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /mode: orchestrator/);
   });
 
+  it('PUT config 代理+模型：合法写盘非法 400', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const put = captured.find((r) => r.path === '/api/offload/config');
+    const head = { 'x-dsh-offload-action': '1', 'content-type': 'application/json' };
+    // 非法 proxyUrl → 400
+    const bad = await put.fetch(jsonRequest('PUT', { proxyUrl: 'not-a-url' }, head));
+    assert.equal(bad.status, 400);
+    // 未知苦力 id → 400
+    const bad2 = await put.fetch(jsonRequest('PUT', { proxyForemen: { nope: true } }, head));
+    assert.equal(bad2.status, 400);
+    // 合法：代理 + 开关 + 模型一次写盘
+    const ok = await put.fetch(jsonRequest('PUT', {
+      proxyUrl: 'http://127.0.0.1:10809',
+      proxyForemen: { omp: true },
+      modelForemen: { omp: 'foo/bar' },
+    }, head));
+    assert.equal(ok.status, 200);
+    assert.equal(state.config.proxyUrl, 'http://127.0.0.1:10809');
+    assert.deepEqual(state.config.proxyForemen, { omp: true });
+    assert.deepEqual(state.config.modelForemen, { omp: 'foo/bar' });
+    assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
+  });
+
   it('加苦力：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];

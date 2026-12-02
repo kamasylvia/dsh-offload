@@ -61,6 +61,14 @@ describe('validateForemanDef', () => {
       /messageVia.*stdin \| argv/,
     );
   });
+  it('modelArgs 缺省空，无占位要求；有值必须含 {model}', () => {
+    const def = validateForemanDef({ id: 'x', command: 'c', spawnArgs: ['a'] }, 'f.yml', 'id: x');
+    assert.deepEqual(def.modelArgs, []);
+    assert.throws(
+      () => validateForemanDef({ id: 'x', command: 'c', spawnArgs: ['a'], modelArgs: ['--model'] }, 'f.yml', 'id: x'),
+      /modelArgs 须含 "\{model\}" 占位/,
+    );
+  });
   it('非法 id 报错', () => {
     assert.throws(
       () => validateForemanDef({ id: 'Bad', displayName: 'X', command: 'c', spawnArgs: ['a'] }, 'f.yml', 'id: Bad'),

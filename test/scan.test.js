@@ -83,6 +83,23 @@ describe('CLI_CATALOG 适配审计（2026-12-02 实测/源码核对）', () => {
     assert.deepEqual(byId.crush.spawnArgs, ['run']);
     assert.deepEqual(byId.amp.spawnArgs, ['-x']);
   });
+  it('modelArgs：amp/crush 不支持透传模型，其余 17 个可用项都要有', () => {
+    for (const [id, want] of [
+      ['omp', ['--model', '{model}']], ['claude', ['--model', '{model}']],
+      ['codex', ['-m', '{model}']], ['kilo', ['--model', '{model}']],
+      ['opencode', ['--model', '{model}']], ['pi', ['--model', '{model}']],
+      ['gemini', ['-m', '{model}']], ['aider', ['--model', '{model}']],
+      ['cursor-agent', ['--model', '{model}']], ['copilot', ['--model', '{model}']],
+      ['qwen', ['-m', '{model}']], ['goose', ['--model', '{model}']],
+      ['prime-agent', ['--model', '{model}']], ['cline', ['--model', '{model}']],
+      ['hermes', ['-m', '{model}']], ['opencode2', ['--model', '{model}']],
+      ['grok', ['--model', '{model}']],
+    ]) {
+      assert.deepEqual(byId[id].modelArgs, want, `${id} 缺 modelArgs`);
+    }
+    assert.equal(byId.amp.modelArgs, undefined, 'amp 无 -p 系旗不支持透传');
+    assert.equal(byId.crush.modelArgs, undefined, 'crush run 系无 model 旗不支持透传');
+  });
   it('orca 名单全覆盖：新增 5 可用 + 24 占位（devin/claude-agent-teams 除外）', () => {
     for (const id of ['prime-agent', 'cline', 'hermes', 'opencode2', 'grok']) {
       assert.ok(byId[id] && byId[id].headless !== false, `${id} 应为可用条目`);
@@ -180,6 +197,17 @@ describe('testConnectivity', () => {
     assert.match(r.answer, /Reply with exactly: ok/);
   });
 
+  it('model 透传：拼进 argv 一起发（与 dispatch 同形状）', async () => {
+    const def = {
+      command: process.execPath,
+      spawnArgs: ['-e', 'console.log(JSON.stringify({type:"agent_end",text:process.argv.slice(1).join(" ")}))', '--'],
+      messageVia: 'argv',
+      modelArgs: ['--model', '{model}'],
+    };
+    const r = await testConnectivity(def, { model: 'foo/bar', timeoutMs: 10000 });
+    assert.equal(r.ok, true);
+    assert.match(r.answer, /--model foo\/bar/);
+  });
   it('非零退出 → ok=false 并带 exit code', async () => {
     const def = fakeCli('console.error("boom");process.exit(3)');
     const r = await testConnectivity(def, { timeoutMs: 10000 });

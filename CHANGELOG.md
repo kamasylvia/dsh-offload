@@ -1,4 +1,9 @@
 # Changelog
+## 0.6.5
+
+- **kilo 答案事件定死 `text`**：真机实测事件表 `step_start|text|step_finish`（`health.json` 落盘为证），`answerSelector: text`；`sessionIdPattern` 已是大写 D（首行顶层就有 `"sessionID":"ses_…"`）。
+- **scan 透传 `messageVia`**：`available` 之前漏了该字段，重加的 kilo 拿的是无 argv 旧模板；补上后重加即带 `messageVia: argv`。
+
 ## 0.6.4
 
 - **增/删苦力清旧健康账**：`dropHealth`——重加回来的同 id 苦力不再复活上次的红/绿，先显示未知（修“没测试就显示 fail”）；删苦力人走账清。

@@ -76,6 +76,9 @@ describe('CLI_CATALOG 适配审计（2026-12-02 实测/源码核对）', () => {
   it('claude：答案在 assistant 事件不在 result 事件', () => {
     assert.equal(byId.claude.answerSelector, 'assistant');
   });
+  it('kilo：实测事件表 step_start|text|step_finish，答案在 text 事件', () => {
+    assert.equal(byId.kilo.answerSelector, 'text');
+  });
   it('crush/amp：run 系无 -p 旗（源码/文档核对）', () => {
     assert.deepEqual(byId.crush.spawnArgs, ['run']);
     assert.deepEqual(byId.amp.spawnArgs, ['-x']);

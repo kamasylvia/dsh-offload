@@ -456,7 +456,7 @@ describe('绿点语义', () => {
   it('快照必带设置页全部字段（缺一个前端就白屏：Cannot read properties of undefined）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultWorker', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'workers', 'loadErrors', 'sessions']) {
+    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultWorker', 'review', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'workers', 'loadErrors', 'sessions']) {
       assert.ok(snap[k] !== undefined, `快照缺字段: ${k}`);
     }
     assert.ok(Array.isArray(snap.enabled), 'enabled 必须是数组（前端直接 .slice）');

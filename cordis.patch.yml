@@ -1,7 +1,7 @@
 # dsh-offload bundle layer.
 #
 # 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的苦力派遣：
-# omp provider（provider: omp，模型工具 subagent_omp）；其余 CLI
+# omp provider（provider: omp）；其余 CLI
 #（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 subagent_worker
 # 分发工具（host 注册，worker 参数选苦力）。
 #
@@ -31,13 +31,6 @@
       config:
         # 透传 persona / 编排 叠加语的开关，均默认开。
         relayPersona: true
-    # omp 的 subagent_omp 工具行（与 subagent_worker 并存）。
-    - id: tool-subagent-offload-omp
-      name: '@deepseek-ai/dsh-tool-subagent'
-      config:
-        provider: omp
-        toolName: subagent_omp
-        maxDepth: provider-managed
     - id: preset-offload
       name: '@deepseek-ai/dsh-agent-preset'
       config:

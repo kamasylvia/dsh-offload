@@ -83,13 +83,13 @@ describe('advanceReview', () => {
 });
 
 describe('gateDecision', () => {
-  const base = { mode: 'orchestrator', enforce: true, delegates: 1, approved: false, steers: 0, maxRounds: 5, usableLanes: 4, minValidLanes: 4 };
+  const base = { mode: 'orchestrator', sessionReview: true, delegates: 1, approved: false, steers: 0, maxRounds: 5, usableLanes: 4, minValidLanes: 4 };
   it('派过苦力且未闭环 → steer', () => {
     assert.equal(gateDecision(base).action, 'steer');
   });
   it('透传/未启用/已闭环/未派发 → reset', () => {
     assert.equal(gateDecision({ ...base, mode: 'relay' }).action, 'reset');
-    assert.equal(gateDecision({ ...base, enforce: false }).action, 'reset');
+    assert.equal(gateDecision({ ...base, sessionReview: false }).action, 'reset');
     assert.equal(gateDecision({ ...base, approved: true }).action, 'reset');
     assert.equal(gateDecision({ ...base, delegates: 0 }).action, 'reset');
   });

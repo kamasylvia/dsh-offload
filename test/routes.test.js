@@ -78,10 +78,10 @@ describe('installRoutesDual', () => {
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
-    assert.equal(captured.length, 8);
+    assert.equal(captured.length, 9);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
-      ['/api/offload/config', '/api/offload/gc', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/worker/remove', '/api/offload/worker/rename', '/api/offload/workers'],
+      ['/api/offload/config', '/api/offload/gc', '/api/offload/review-session', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/worker/remove', '/api/offload/worker/rename', '/api/offload/workers'],
     );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
@@ -100,7 +100,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(injected, false);
-    assert.equal(captured.length, 8);
+    assert.equal(captured.length, 9);
   });
 
   it('两路皆无 → false + 落盘 miss（不抛）', () => {

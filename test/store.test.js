@@ -25,14 +25,14 @@ function freshDir() {
 describe('writeConfig/readConfig', () => {
   it('往返一致', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultWorker: 'pi', order: ['pi', 'omp'], review: { cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2, enforce: false } });
+    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultWorker: 'pi', order: ['pi', 'omp'], review: { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 } });
     const back = readConfig(dir);
     assert.equal(back.mode, 'orchestrator');
     assert.equal(back.orchestratorStyle, 'cooperative');
     assert.deepEqual(back.enabled, ['omp', 'pi']);
     assert.equal(back.defaultWorker, 'pi');
     assert.deepEqual(back.order, ['pi', 'omp']);
-    assert.deepEqual(back.review, { cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2, enforce: false });
+    assert.deepEqual(back.review, { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 });
   });
 
   it('缺省文件回默认（relay/独立/仅 omp）', () => {
@@ -41,7 +41,7 @@ describe('writeConfig/readConfig', () => {
     assert.equal(back.orchestratorStyle, 'independent');
     assert.deepEqual(back.enabled, ['omp']);
     assert.deepEqual(back.order, ['omp']);
-    assert.deepEqual(back.review, { cleanStreakClose: 3, minVotes: 2, minValidLanes: 4, maxRounds: 5, staleRounds: 3, enforce: true });
+    assert.deepEqual(back.review, { enabled: false, cleanStreakClose: 3, minVotes: 2, minValidLanes: 4, maxRounds: 5, staleRounds: 3 });
   });
 
   it('非法 mode 报错', () => {

@@ -73,6 +73,7 @@ describe('health', () => {
     assert.ok(back.omp.at);
     assert.equal(back.kilo.ok, false);
     assert.equal(readHealth(dir).kilo.error, 'boom');
+    assert.equal(readHealth(dir).kilo.raw, '');
   });
   it('dropHealth 删单条（增/删苦力清旧账）', () => {
     const dir = freshDir();

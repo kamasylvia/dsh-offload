@@ -198,8 +198,9 @@ describe('testConnectivity', () => {
     const r = await testConnectivity(def, { timeoutMs: 700 });
     assert.equal(r.ok, false);
     assert.equal(r.timedOut, true);
+    assert.match(r.error, /零输出/);
+    assert.equal(r.raw, '');
   });
-
   it('正常退出但无答案 → ok=false（不能把"没说话"当连通）', async () => {
     const def = fakeCli('process.exit(0)');
     const r = await testConnectivity(def, { timeoutMs: 10000 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { scanCliAgents, probeCommand, toYaml, CLI_CATALOG, testConnectivity, uniqueId } from '../lib/scan.js';
+import { scanCliAgents, probeCommand, toYaml, CLI_CATALOG, testConnectivity, uniqueId, dropExperimental } from '../lib/scan.js';
 import { parseSimpleYaml, validateForemanDef } from '../lib/foremen.js';
 
 describe('probeCommand', () => {
@@ -144,6 +144,14 @@ describe('toYaml', () => {
     const def = validateForemanDef(parsed, 'demo.yml', text);
     assert.equal(def.id, 'demo-cli');
     assert.equal(def.experimental, true);
+  });
+
+  it('dropExperimental 只删 experimental 行', () => {
+    const { text, changed } = dropExperimental('id: k\ncommand: k\nexperimental: true\nanswerSelector: text\n');
+    assert.equal(changed, true);
+    assert.match(text, /answerSelector/);
+    assert.doesNotMatch(text, /experimental/);
+    assert.equal(dropExperimental('id: k\ncommand: k\n').changed, false);
   });
 
   it('无 resumeArgs 时不写该键（解析器回空数组）', () => {

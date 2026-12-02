@@ -7,7 +7,7 @@ DSH 只当壳和传声筒，活全甩给本地 CLI 苦力（omp / pi / codex / k
 - **双模式**（设置页或右栏单选，默认透传）：透传下 preset 工具被 restrict 硬禁到只剩 `subagent_omp` + `subagent_worker` + `ask_user_question`；编排模式下 DSH 可直接干活、拆子任务。透传可指定**默认苦力**（卡片头「设为默认」），模型省略 `worker` 时直接转给它。
 - **透传加速**：DSH 端只做传声筒，建议用免费/本地/快速/小/便宜模型，思考强度越低越好（最好 off）；重活全在苦力侧。以 `omp` 为例，同等任务 10 倍以上。
 - **编排角色**：DSH 当参谋长/指挥家/导演/塔台/主厨，负责拆解、计划与审核；所有重 token 的活（侦查、执行）交给苦力，除非用户另有分派。
-- **多路复审**（仅编排模式）：复刻 matrix 过关条件，lane = 已启用苦力；`连续清洁轮数`（默认 3）、`定罪票数`（2）、`最少有效路数`（4）、`最大轮次`（5）、`无进展轮数`（3）可在设置页改，值直接注入编排 persona。
+- **多路复审（硬门禁）**（仅编排模式）：复刻 matrix 过关条件，lane = 已启用苦力；`连续清洁轮数`（默认 3）、`定罪票数`（2）、`最少有效路数`（4）、`最大轮次`（5）、`无进展轮数`（3）可在设置页改。只要本轮派发过 `subagent_worker`，轮次关闭前会被 `agent/turn-stopping` 拦住，必须调用 `offload_review` 闭环；轮次/票数/停滞由插件代码判定。可在设置页关掉硬门禁。
 - **苦力**：首次装/升级自动种一个 `omp`（`agents.d/omp.yml`，与其它苦力同权，可删/改名；删掉后不会再种）。会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `subagent_worker` 分发（`worker` 参数选苦力）。苦力名称可选：留空跟外包的 agent 走，也可自定义/重命名。目录跟 orca 适配名单走（43 种；headless 已验证的直接用，其余标「待适配」占位）。
 - **模式热切**：改 `mode` 即时生效，**已开着的会话也立刻换**——`lib/prompt.js` watch `config.yml`，一变就对每个活跃 preset 会话重算 tool restrict、persona 与思考强度，不用新开会话、不用重启。
 - **热加载**：加/删苦力即时生效——`syncProviders` 撤销旧 provider、补注册新的，`subagent_worker` 的描述与 `worker` 参数说明同轮刷新（模型下一轮就看见新 id）。`sessions.json` 里已有会话保持原绑定。

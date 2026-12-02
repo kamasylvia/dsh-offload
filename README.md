@@ -2,7 +2,7 @@
 
 **让大肥鱼摸鱼的 DSH 插件：活儿外包，DSH 只负责养膘。**
 
-DSH 只当壳和传声筒，活全甩给本地 CLI 苦力（omp / pi / codex / kilo / claude）。苦力在后台闷头干，干完自动接回来继续聊——你的会话不会断，苦力的记忆也不会丢。
+DSH 只当壳和传声筒，活全甩给本地 CLI 苦力（omp / pi / codex / kilo / claude）。透传模式给大肥鱼大幅加速——以 `omp` 为例，同等任务 10 倍以上；干完自动接回来继续聊。苦力在后台闷头干——你的会话不会断，苦力的记忆也不会丢。
 
 - **双模式**（设置页或右栏单选，默认透传）：透传下 preset 工具被 restrict 硬禁到只剩 `subagent_omp` + `subagent_worker` + `ask_user_question`；编排模式下 DSH 可直接干活、拆子任务。透传可指定**默认苦力**（卡片头「设为默认」），模型省略 `worker` 时直接转给它。
 - **苦力**：首次装/升级自动种一个 `omp`（`agents.d/omp.yml`，与其它苦力同权，可删/改名；删掉后不会再种）。会话级绑定：首轮 spawn 取 JSONL session 行 id，后续 `--resume` 续轮。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `subagent_worker` 分发（`worker` 参数选苦力）。苦力名称可选：留空跟外包的 agent 走，也可自定义/重命名。目录跟 orca 适配名单走（43 种；headless 已验证的直接用，其余标「待适配」占位）。

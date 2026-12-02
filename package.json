@@ -4,6 +4,7 @@
   },
   "description": "让大肥鱼摸鱼的外包插件：DSH 只当壳和传声筒，活全甩给本地 CLI 苦力（omp/pi/codex/kilo/claude），干完自动接回来继续聊。",
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -53,6 +54,10 @@
   "main": "./lib/index.js",
   "name": "dsh-offload",
   "private": false,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kamasylvia/dsh-offload.git"

@@ -1,9 +1,9 @@
 # dsh-offload bundle layer.
 #
-# 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的工头派遣：
-# 内置 omp provider（provider: omp，模型工具 subagent_omp）；其余 CLI
-#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 subagent_foreman
-# 分发工具（host 注册，foreman 参数选工头）。
+# 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的苦力派遣：
+# omp provider（provider: omp，模型工具 subagent_omp）；其余 CLI
+#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 subagent_worker
+# 分发工具（host 注册，worker 参数选苦力）。
 #
 # 启用：在 profile package.json dependencies 加
 #   "dsh-offload": "link:/Volumes/UNITEK/Documents/Development/dsh-offload"
@@ -17,11 +17,11 @@
         mode: relay
         # 编排子模式：independent（苦力各干各的）/ cooperative（互相通报）。
         orchestratorStyle: independent
-        # 启用的苦力 id。内置 omp 属于透传不可移除；同一 CLI 可加多个（omp / omp-2 …）。
+        # 启用的苦力 id。omp 与其它苦力同权（可删/停用）；同一 CLI 可加多个（omp / omp-2 …）。
         # 设置页加删即时生效，不用重启。
         enabled:
           - omp
-        # 状态目录（config.yml / sessions.json / foreman-sessions / agents.d）。
+        # 状态目录（config.yml / sessions.json / worker-sessions / agents.d）。
         # 缺省 $DSH_HOME/offload。
         stateDir: ''
         # 子进程整轮 deadline（透给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
@@ -31,7 +31,7 @@
       config:
         # 透传 persona / 编排 叠加语的开关，均默认开。
         relayPersona: true
-    # 内置工头工具行（仅 omp）。自配 YAML 工头走 subagent_foreman（host 注册）。
+    # omp 的 subagent_omp 工具行（与 subagent_worker 并存）。
     - id: tool-subagent-offload-omp
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
@@ -43,7 +43,7 @@
       config:
         id: offload
         name: Offload（透传/编排）
-        description: DSH 外壳：任务外包给本地 CLI 工头（透传/编排 双模式）。
+        description: DSH 外壳：任务外包给本地 CLI 苦力（透传/编排 双模式）。
         order: 1
         plugins:
           - id: agent-instructions

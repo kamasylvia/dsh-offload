@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { scanCliAgents, probeCommand, toYaml, CLI_CATALOG, testConnectivity, uniqueId, dropExperimental } from '../lib/scan.js';
-import { parseSimpleYaml, validateForemanDef } from '../lib/foremen.js';
+import { parseSimpleYaml, validateWorkerDef } from '../lib/workers.js';
 
 describe('probeCommand', () => {
   it('存在的命令 → ok=true 且有版本行', async () => {
@@ -115,7 +115,7 @@ describe('CLI_CATALOG 适配审计（2026-12-02 实测/源码核对）', () => {
     // 占位项 YAML 写盘读回应保留 headless:false。
     const text = toYaml({ ...byId.trae, version: '1.0' });
     assert.match(text, /headless: false/);
-    const def = validateForemanDef(parseSimpleYaml(text, 't.yml'), 't.yml', text);
+    const def = validateWorkerDef(parseSimpleYaml(text, 't.yml'), 't.yml', text);
     assert.equal(def.headless, false);
     assert.deepEqual(def.spawnArgs, []);
   });
@@ -141,7 +141,7 @@ describe('toYaml', () => {
     assert.deepEqual(parsed.spawnArgs, ['-p', '--json']);
     assert.deepEqual(parsed.resumeArgs, ['-p', '--json', '--session', '{session}']);
     assert.equal(parsed.experimental, true);
-    const def = validateForemanDef(parsed, 'demo.yml', text);
+    const def = validateWorkerDef(parsed, 'demo.yml', text);
     assert.equal(def.id, 'demo-cli');
     assert.equal(def.experimental, true);
   });
@@ -161,7 +161,7 @@ describe('toYaml', () => {
     });
     const parsed = parseSimpleYaml(text, 'x.yml');
     assert.equal(parsed.resumeArgs, undefined);
-    const def = validateForemanDef(parsed, 'x.yml', text);
+    const def = validateWorkerDef(parsed, 'x.yml', text);
     assert.deepEqual(def.resumeArgs, []);
   });
 
@@ -171,7 +171,7 @@ describe('toYaml', () => {
       spawnArgs: ['run'], resumeArgs: [], answerSelector: 'agent_end',
     });
     assert.match(text, /messageVia: argv/);
-    const def = validateForemanDef(parseSimpleYaml(text, 'k.yml'), 'k.yml', text);
+    const def = validateWorkerDef(parseSimpleYaml(text, 'k.yml'), 'k.yml', text);
     assert.equal(def.messageVia, 'argv');
   });
 });

@@ -14,7 +14,7 @@ function fixture({ liveIds = [], mappings = {}, sessionDirs = [] } = {}) {
   mkdirSync(workspace, { recursive: true });
   mkdirSync(stateDir, { recursive: true });
   for (const id of liveIds) mkdirSync(join(workspace, id), { recursive: true });
-  for (const rel of sessionDirs) mkdirSync(join(stateDir, 'foreman-sessions', rel), { recursive: true });
+  for (const rel of sessionDirs) mkdirSync(join(stateDir, 'worker-sessions', rel), { recursive: true });
   writeFileSync(join(stateDir, 'sessions.json'), JSON.stringify(mappings));
   return { root, dshHome, stateDir };
 }
@@ -53,43 +53,43 @@ describe('collectOrphans', () => {
   it('DSH 会话还在 → 映射与目录都保留', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: ['alive'],
-      mappings: { 'session:alive::omp': { foreman: 'omp', foremanSession: 'fs-alive', updatedAt: 'x' } },
+      mappings: { 'session:alive::omp': { worker: 'omp', workerSession: 'fs-alive', updatedAt: 'x' } },
       sessionDirs: ['omp/fs-alive'],
     });
     const r = collectOrphans({ stateDir, dshHome });
     assert.equal(r.removed.length, 0);
     assert.equal(r.kept, 1);
-    assert.ok(existsSync(join(stateDir, 'foreman-sessions', 'omp', 'fs-alive')));
+    assert.ok(existsSync(join(stateDir, 'worker-sessions', 'omp', 'fs-alive')));
   });
 
   it('DSH 会话已删 → 删映射 + 删苦力会话目录', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: ['alive'],
-      mappings: { 'session:gone::omp': { foreman: 'omp', foremanSession: 'fs-gone', updatedAt: 'x' } },
+      mappings: { 'session:gone::omp': { worker: 'omp', workerSession: 'fs-gone', updatedAt: 'x' } },
       sessionDirs: ['omp/fs-gone'],
     });
     const r = collectOrphans({ stateDir, dshHome });
     assert.equal(r.removed.length, 1);
     assert.equal(r.removed[0].dshSessionId, 'gone');
     assert.equal(r.removed[0].dirRemoved, true);
-    assert.ok(!existsSync(join(stateDir, 'foreman-sessions', 'omp', 'fs-gone')));
+    assert.ok(!existsSync(join(stateDir, 'worker-sessions', 'omp', 'fs-gone')));
   });
 
   it('dryRun → 只报告不删', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: [],
-      mappings: { 'session:gone::omp': { foreman: 'omp', foremanSession: 'fs-gone', updatedAt: 'x' } },
+      mappings: { 'session:gone::omp': { worker: 'omp', workerSession: 'fs-gone', updatedAt: 'x' } },
       sessionDirs: ['omp/fs-gone'],
     });
     const r = collectOrphans({ stateDir, dshHome, dryRun: true });
     assert.equal(r.removed.length, 1);
-    assert.ok(existsSync(join(stateDir, 'foreman-sessions', 'omp', 'fs-gone')), 'dryRun 不应删目录');
+    assert.ok(existsSync(join(stateDir, 'worker-sessions', 'omp', 'fs-gone')), 'dryRun 不应删目录');
   });
 
   it('会话目录不存在也不炸（映射照删）', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: [],
-      mappings: { 'session:gone::omp': { foreman: 'omp', foremanSession: 'no-such-dir', updatedAt: 'x' } },
+      mappings: { 'session:gone::omp': { worker: 'omp', workerSession: 'no-such-dir', updatedAt: 'x' } },
     });
     const r = collectOrphans({ stateDir, dshHome });
     assert.equal(r.removed.length, 1);
@@ -98,7 +98,7 @@ describe('collectOrphans', () => {
 
   it('无 DSH sessions 目录 → skipped，一条不删（防误删）', () => {
     const { stateDir } = fixture({
-      mappings: { 'session:x::omp': { foreman: 'omp', foremanSession: 'fs-x', updatedAt: 'x' } },
+      mappings: { 'session:x::omp': { worker: 'omp', workerSession: 'fs-x', updatedAt: 'x' } },
       sessionDirs: ['omp/fs-x'],
     });
     const r = collectOrphans({ stateDir, dshHome: '/nonexistent-dsh-home-xyz' });
@@ -109,7 +109,7 @@ describe('collectOrphans', () => {
   it('非标准键保留不动', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: [],
-      mappings: { 'legacy-key': { foreman: 'omp', foremanSession: 'fs-y', updatedAt: 'x' } },
+      mappings: { 'legacy-key': { worker: 'omp', workerSession: 'fs-y', updatedAt: 'x' } },
     });
     const r = collectOrphans({ stateDir, dshHome });
     assert.equal(r.removed.length, 0);

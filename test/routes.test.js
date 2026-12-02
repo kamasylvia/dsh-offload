@@ -7,9 +7,19 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { installRoutesDual, snapshot } from '../lib/index.js';
+import { installRoutesDual, refreshWorkers, snapshot } from '../lib/index.js';
 
 const logger = { info() {}, warn() {}, error() {} };
+
+/** 从 config.yml 摘 order 列表（不引 readConfig，避免和路由测试的写盘状态串味）。 */
+function readConfigOrder(dir) {
+  const text = readFileSync(join(dir, 'config.yml'), 'utf8');
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() === 'order:');
+  const out = [];
+  for (let n = i + 1; n < lines.length && /^\s+-\s/.test(lines[n]); n += 1) out.push(lines[n].trim().replace(/^-\s*/, '').replace(/^"|"$/g, ''));
+  return out;
+}
 
 function fakeConnection(captured) {
   return {
@@ -28,14 +38,14 @@ function fakeState(dir) {
     logger,
     stateDir: dir,
     config: { mode: 'relay', enabled: ['omp'] },
-    foremen: new Map([['omp', {
-      id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin', experimental: false,
+    workers: new Map([['omp', {
+      id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin',
       spawnArgs: ['-p', '--mode', 'json'], resumeArgs: ['-p', '--mode', 'json', '--resume', '{session}'],
       answerSelector: 'agent_end', probeArgs: ['--version'],
     }]]),
-    foreman(id) {
-      const def = this.foremen.get(id);
-      if (!def) throw new Error(`subagent-offload: 未知工头 "${id}"`);
+    worker(id) {
+      const def = this.workers.get(id);
+      if (!def) throw new Error(`subagent-offload: 未知苦力 "${id}"`);
       return def;
     },
     probes: { omp: { ok: true, version: 'omp v19.3.0' } },
@@ -160,7 +170,7 @@ describe('路由全链路', () => {
     const payload = JSON.parse(await resp.text());
     assert.equal(payload.ok, true);
     assert.equal(payload.mode, 'relay');
-    assert.equal(payload.foremen[0].id, 'omp');
+    assert.equal(payload.workers[0].id, 'omp');
   });
 
   it('PUT config 校验+写盘+热更新（缺头 403，非法值 400）', async () => {
@@ -198,21 +208,27 @@ describe('路由全链路', () => {
     const bad = await put.fetch(jsonRequest('PUT', { proxyUrl: 'not-a-url' }, head));
     assert.equal(bad.status, 400);
     // 未知苦力 id → 400
-    const bad2 = await put.fetch(jsonRequest('PUT', { proxyForemen: { nope: true } }, head));
+    const bad2 = await put.fetch(jsonRequest('PUT', { proxyWorkers: { nope: true } }, head));
     assert.equal(bad2.status, 400);
     // 合法：代理 + 开关 + 模型一次写盘
     const ok = await put.fetch(jsonRequest('PUT', {
       proxyUrl: 'http://127.0.0.1:10809',
-      proxyForemen: { omp: true },
-      modelForemen: { omp: 'foo/bar' },
-      effortForemen: { omp: 'high' },
+      proxyWorkers: { omp: true },
+      modelWorkers: { omp: 'foo/bar' },
+      effortWorkers: { omp: 'high' },
     }, head));
     assert.equal(ok.status, 200);
     assert.equal(state.config.proxyUrl, 'http://127.0.0.1:10809');
-    assert.deepEqual(state.config.proxyForemen, { omp: true });
-    assert.deepEqual(state.config.modelForemen, { omp: 'foo/bar' });
-    assert.deepEqual(state.config.effortForemen, { omp: 'high' });
+    assert.deepEqual(state.config.proxyWorkers, { omp: true });
+    assert.deepEqual(state.config.modelWorkers, { omp: 'foo/bar' });
+    assert.deepEqual(state.config.effortWorkers, { omp: 'high' });
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
+    // 默认苦力必须已启用
+    const badDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'nope' }, head));
+    assert.equal(badDefault.status, 400);
+    const okDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'omp' }, head));
+    assert.equal(okDefault.status, 200);
+    assert.equal(state.config.defaultWorker, 'omp');
   });
 
   it('加苦力：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
@@ -220,7 +236,7 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     state.stateDir = dir;
-    // 热加载钩子：真实现由 refreshForemen 触发；此处只断言被调用。
+    // 热加载钩子：真实现由 refreshWorkers 触发；此处只断言被调用。
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
@@ -235,6 +251,7 @@ describe('路由全链路', () => {
     const payload = JSON.parse(await resp.text());
     assert.equal(payload.ok, true);
     assert.deepEqual(payload.enabled, ['omp', 'kilo']);
+    assert.deepEqual(readConfigOrder(dir), ['omp', 'kilo']);
     // YAML 落盘 + enabled 写回 config.yml
     assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /id: kilo/);
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /- "kilo"/);
@@ -262,12 +279,30 @@ describe('路由全链路', () => {
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
   });
 
+  it('删默认苦力：默认自动落到下一个', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.config.enabled = ['omp', 'kilo'];
+    state.config.defaultWorker = 'kilo';
+    state.workers.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom' });
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\ndefaultWorker: "kilo"\n', 'utf8');
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    assert.equal(JSON.parse(await resp.text()).defaultWorker, 'omp');
+  });
+
   it('删苦力：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
     state.config.enabled = ['omp', 'kilo'];
-    state.foremen.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
+    state.workers.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
@@ -282,6 +317,7 @@ describe('路由全链路', () => {
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
     assert.deepEqual(payload.enabled, ['omp']);
+    assert.deepEqual(readConfigOrder(dir), ['omp']);
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /enabled:\n\s+- "omp"\n/);
     assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp']);
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
@@ -291,8 +327,8 @@ describe('路由全链路', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
-    state.foremen.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
-    state.foremenReady = Promise.resolve();
+    state.workers.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom', experimental: true });
+    state.workersReady = Promise.resolve();
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\ndisplayName: "Kilo"\nspawnArgs:\n  - "run"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
@@ -304,10 +340,12 @@ describe('路由全链路', () => {
     assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /displayName: "二号苦力"/);
   });
 
-  it('重命名内置苦力：种子 YAML 落盘并热加载', async () => {
+  it('重命名苦力：改 YAML displayName（omp 不特殊）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\ndisplayName: "OMP"\nspawnArgs:\n  - "-p"\n');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
     const patch = captured.find((r) => r.path === '/api/offload/worker/rename');
     const resp = await patch.fetch(jsonRequest('POST', { id: 'omp', displayName: '主苦力' },
@@ -321,7 +359,7 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     // `true` 秒退无输出：不断言连通只断言落盘（无网络无费用）。
-    state.foremen.set('fake', {
+    state.workers.set('fake', {
       id: 'fake', displayName: 'Fake', command: 'true', source: 'custom',
       spawnArgs: [], resumeArgs: [], answerSelector: 'agent_end', probeArgs: ['--version'],
     });
@@ -330,10 +368,79 @@ describe('路由全链路', () => {
     const resp = await test.fetch(jsonRequest('POST', { id: 'fake' },
       { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
+    const payload = JSON.parse(await resp.text());
     const health = JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8'));
     assert.equal(typeof health.fake.ok, 'boolean');
     assert.ok(health.fake.at);
+    // 测试响应带刷新后的快照：前端整块替换，不再本地合成 ok/experimental。
+    const snap = payload.workers.find((f) => f.id === 'fake');
+    assert.ok(snap, 'workers 快照缺被测苦力');
+    assert.deepEqual(snap.lastTest, health.fake);
+    assert.equal(snap.experimental, false);
   });
+
+  it('删 omp：与其它苦力同权，删 YAML 即消失（唯一规则是至少留 1 个）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.config.enabled = ['omp', 'kilo'];
+    state.workers.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom' });
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\nspawnArgs:\n  - "-p"\n');
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\nspawnArgs:\n  - "run"\n');
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 200);
+    assert.equal(JSON.parse(await resp.text()).removed, 'omp');
+    assert.equal(state.workers.has('omp'), false);
+    assert.deepEqual(readConfigOrder(dir), ['kilo']);
+    assert.throws(() => readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'));
+  });
+
+  it('refreshWorkers 按 config.order 排：文件名字典序不影响 #序号', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\nspawnArgs:\n  - "run"\n', 'utf8');
+    writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\nspawnArgs:\n  - "-p"\n', 'utf8');
+    const state = {
+      stateDir: dir,
+      config: { enabled: ['omp', 'kilo'], order: ['omp', 'kilo'] },
+      workers: new Map(),
+      probes: {},
+      loadErrors: [],
+      logger,
+    };
+    await refreshWorkers(state);
+    assert.deepEqual([...state.workers.keys()], ['omp', 'kilo']);
+  });
+
+  it('删最后一个苦力 → 400', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 400);
+    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个苦力/);
+  });
+
+  it('保存 0 个可用苦力 → 400（前端红字展示该错误）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const put = captured.find((r) => r.path === '/api/offload/config');
+    const resp = await put.fetch(jsonRequest('PUT', { enabled: [] },
+      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 400);
+    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个可用苦力/);
+  });
+
 });
 
 describe('绿点语义', () => {
@@ -341,7 +448,7 @@ describe('绿点语义', () => {
     if (health) writeFileSync(join(dir, 'health.json'), JSON.stringify(health));
     return {
       config: { mode: 'relay', enabled: ['omp'] },
-      foremen: new Map([['omp', { id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin' }]]),
+      workers: new Map([['omp', { id: 'omp', displayName: 'OMP', command: 'omp', source: 'builtin' }]]),
       probes, loadErrors: [],
       stateDir: dir,
     };
@@ -349,7 +456,7 @@ describe('绿点语义', () => {
   it('快照必带设置页全部字段（缺一个前端就白屏：Cannot read properties of undefined）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'proxyUrl', 'proxyForemen', 'modelForemen', 'foremen', 'loadErrors', 'sessions']) {
+    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultWorker', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'workers', 'loadErrors', 'sessions']) {
       assert.ok(snap[k] !== undefined, `快照缺字段: ${k}`);
     }
     assert.ok(Array.isArray(snap.enabled), 'enabled 必须是数组（前端直接 .slice）');
@@ -357,20 +464,20 @@ describe('绿点语义', () => {
   it('二进制在但没测过 → 未知（null）不显示可用', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    assert.equal(snap.foremen[0].ok, null);
-    assert.equal(snap.foremen[0].lastTest, null);
+    assert.equal(snap.workers[0].ok, null);
+    assert.equal(snap.workers[0].lastTest, null);
   });
   it('测过 → 跟实测结果走', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } },
       { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
-    assert.equal(snap.foremen[0].ok, true);
-    assert.equal(snap.foremen[0].lastTest.answer, 'ok');
+    assert.equal(snap.workers[0].ok, true);
+    assert.equal(snap.workers[0].lastTest.answer, 'ok');
   });
   it('二进制没了 → 不可用（无视旧实测）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: false, version: 'spawn ENOENT' } },
       { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
-    assert.equal(snap.foremen[0].ok, false);
+    assert.equal(snap.workers[0].ok, false);
   });
 });

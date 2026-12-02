@@ -2,7 +2,7 @@
   "bugs": {
     "url": "https://github.com/kamasylvia/dsh-offload/issues"
   },
-  "description": "让大肥鱼摸鱼的外包插件：DSH 只当壳和传声筒，活全甩给本地 CLI 工头（omp/pi/codex/kilo/claude），干完自动接回来继续聊。",
+  "description": "让大肥鱼摸鱼的外包插件：DSH 只当壳和传声筒，活全甩给本地 CLI 苦力（omp/pi/codex/kilo/claude），干完自动接回来继续聊。",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

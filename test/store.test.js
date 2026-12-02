@@ -25,11 +25,13 @@ function freshDir() {
 describe('writeConfig/readConfig', () => {
   it('往返一致', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'] });
+    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultWorker: 'pi', order: ['pi', 'omp'] });
     const back = readConfig(dir);
     assert.equal(back.mode, 'orchestrator');
     assert.equal(back.orchestratorStyle, 'cooperative');
     assert.deepEqual(back.enabled, ['omp', 'pi']);
+    assert.equal(back.defaultWorker, 'pi');
+    assert.deepEqual(back.order, ['pi', 'omp']);
   });
 
   it('缺省文件回默认（relay/独立/仅 omp）', () => {
@@ -37,6 +39,7 @@ describe('writeConfig/readConfig', () => {
     assert.equal(back.mode, 'relay');
     assert.equal(back.orchestratorStyle, 'independent');
     assert.deepEqual(back.enabled, ['omp']);
+    assert.deepEqual(back.order, ['omp']);
   });
 
   it('非法 mode 报错', () => {
@@ -51,9 +54,9 @@ describe('writeConfig/readConfig', () => {
 describe('sessions', () => {
   it('映射写盘可读（重启后 resume 依据）', () => {
     const dir = freshDir();
-    writeSessions(dir, { 'session:abc::omp': { foreman: 'omp', foremanSession: '01a2', updatedAt: 't' } });
+    writeSessions(dir, { 'session:abc::omp': { worker: 'omp', workerSession: '01a2', updatedAt: 't' } });
     const back = readSessions(dir);
-    assert.equal(back['session:abc::omp'].foremanSession, '01a2');
+    assert.equal(back['session:abc::omp'].workerSession, '01a2');
     assert.match(readFileSync(join(dir, 'sessions.json'), 'utf8'), /01a2/);
   });
 });
@@ -91,32 +94,34 @@ describe('proxy', () => {
     assert.deepEqual(proxyEnvForConfig({}, 'kilo'), {});
     assert.deepEqual(proxyEnvForConfig({ proxyUrl: '' }, 'kilo'), {});
   });
-  it('配了地址 + 开关开/缺省 → 注入六件套', () => {
-    const env = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyForemen: {} }, 'kilo');
+  it('只有显式开关 true 才注入六件套', () => {
+    const env = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: true } }, 'kilo');
     assert.equal(env.http_proxy, 'http://127.0.0.1:10809');
     assert.equal(env.HTTPS_PROXY, 'http://127.0.0.1:10809');
     assert.equal(env.no_proxy, 'localhost,127.0.0.1');
   });
-  it('开关关 → 主动剥掉继承（显式直连）', () => {
-    const env = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyForemen: { kilo: false } }, 'kilo');
-    assert.equal(env.http_proxy, '');
-    assert.equal(env.HTTP_PROXY, '');
+  it('缺省（无条目）/关闭 → 主动剥掉继承（显式直连）', () => {
+    const off = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: {} }, 'kilo');
+    assert.equal(off.http_proxy, '');
+    assert.equal(off.HTTP_PROXY, '');
+    const explicitOff = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: false } }, 'kilo');
+    assert.equal(explicitOff.http_proxy, '');
     // 别的苦力不受影响
-    assert.equal(proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyForemen: { kilo: false } }, 'omp').http_proxy, 'http://127.0.0.1:10809');
+    assert.equal(proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: true } }, 'omp').http_proxy, '');
   });
   it('config.yml 往返保留代理与模型配置', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], proxyUrl: 'socks5://127.0.0.1:1080', proxyForemen: { omp: true }, modelForemen: { omp: 'm' }, effortForemen: { omp: 'high' } });
+    writeConfig(dir, { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], proxyUrl: 'socks5://127.0.0.1:1080', proxyWorkers: { omp: true, kilo: false }, modelWorkers: { omp: 'm' }, effortWorkers: { omp: 'high' } });
     const back = readConfig(dir);
     assert.equal(back.proxyUrl, 'socks5://127.0.0.1:1080');
-    assert.deepEqual(back.proxyForemen, { omp: true });
-    assert.deepEqual(back.modelForemen, { omp: 'm' });
-    assert.deepEqual(back.effortForemen, { omp: 'high' });
+    assert.deepEqual(back.proxyWorkers, { omp: true }, 'false 与无条目等价，不脏配置');
+    assert.deepEqual(back.modelWorkers, { omp: 'm' });
+    assert.deepEqual(back.effortWorkers, { omp: 'high' });
   });
-  it('非法 proxyForemen/modelForemen 报错带文件行', () => {
+  it('非法 proxyWorkers/modelWorkers 报错带文件行', () => {
     const dir = freshDir();
     const { writeFileSync } = process.getBuiltinModule('node:fs');
-    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\nproxyForemen:\n  - "x"\n');
-    assert.throws(() => readConfig(dir), /proxyForemen 须为映射/);
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\nproxyWorkers:\n  - "x"\n');
+    assert.throws(() => readConfig(dir), /proxyWorkers 须为映射/);
   });
 });

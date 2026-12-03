@@ -51,7 +51,7 @@ describe('extractAnswer', () => {
 });
 
 describe('dispatch', () => {
-  it('用 argv[0]=true 的假 CLI 跑通（无 session 行 → workerSession undefined）', async () => {
+  it('用 argv[0]=true 的假 CLI 跑通（无 session 行 → probeSession undefined）', async () => {
     const outcome = await dispatch(
       {
         id: 'fake', command: 'true', spawnArgs: [], resumeArgs: [],
@@ -61,7 +61,7 @@ describe('dispatch', () => {
     );
     assert.equal(outcome.exitCode, 0);
     assert.equal(outcome.answer, '');
-    assert.equal(outcome.workerSession, undefined);
+    assert.equal(outcome.probeSession, undefined);
   });
 
   it('spawn 失败（命令不存在）返回非零诊断不抛', async () => {

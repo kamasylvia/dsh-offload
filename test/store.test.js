@@ -9,7 +9,6 @@ import { join } from 'node:path';
 
 import {
   dropHealth,
-  migrateLegacyStateDir,
   proxyEnvForConfig,
   readConfig,
   readHealth,
@@ -27,12 +26,12 @@ function freshDir() {
 describe('writeConfig/readConfig', () => {
   it('往返一致', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultWorker: 'pi', order: ['pi', 'omp'], review: { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 } });
+    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultProbe: 'pi', order: ['pi', 'omp'], review: { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 } });
     const back = readConfig(dir);
     assert.equal(back.mode, 'orchestrator');
     assert.equal(back.orchestratorStyle, 'cooperative');
     assert.deepEqual(back.enabled, ['omp', 'pi']);
-    assert.equal(back.defaultWorker, 'pi');
+    assert.equal(back.defaultProbe, 'pi');
     assert.deepEqual(back.order, ['pi', 'omp']);
     assert.deepEqual(back.review, { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 });
   });
@@ -58,9 +57,9 @@ describe('writeConfig/readConfig', () => {
 describe('sessions', () => {
   it('映射写盘可读（重启后 resume 依据）', () => {
     const dir = freshDir();
-    writeSessions(dir, { 'session:abc::omp': { worker: 'omp', workerSession: '01a2', updatedAt: 't' } });
+    writeSessions(dir, { 'session:abc::omp': { probe: 'omp', probeSession: '01a2', updatedAt: 't' } });
     const back = readSessions(dir);
-    assert.equal(back['session:abc::omp'].workerSession, '01a2');
+    assert.equal(back['session:abc::omp'].probeSession, '01a2');
     assert.match(readFileSync(join(dir, 'sessions.json'), 'utf8'), /01a2/);
   });
 });
@@ -130,30 +129,8 @@ describe('proxy', () => {
   });
 });
 
-describe('migrateLegacyStateDir', () => {
-  it('老目录搬家到新目录（一次性）', () => {
-    const { mkdirSync, writeFileSync, existsSync } = process.getBuiltinModule('node:fs');
-    const root = freshDir();
-    const legacy = join(root, 'offload');
-    const next = join(root, 'warp-prism');
-    mkdirSync(join(legacy, 'agents.d'), { recursive: true });
-    writeFileSync(join(legacy, 'sessions.json'), '{}');
-    writeFileSync(join(legacy, 'agents.d', 'omp.yml'), 'id: omp\n');
-    assert.equal(migrateLegacyStateDir(legacy, next), true);
-    assert.equal(existsSync(join(next, 'sessions.json')), true);
-    assert.equal(existsSync(join(next, 'agents.d', 'omp.yml')), true);
-    assert.equal(existsSync(join(legacy, 'sessions.json')), false);
-  });
-  it('新目录已存在则不动', () => {
-    const { mkdirSync } = process.getBuiltinModule('node:fs');
-    const root = freshDir();
-    const legacy = join(root, 'offload');
-    const next = join(root, 'warp-prism');
-    mkdirSync(legacy, { recursive: true });
-    mkdirSync(next, { recursive: true });
-    assert.equal(migrateLegacyStateDir(legacy, next), false);
-  });
-  it('resolveStateDir 缺省指新目录', () => {
+describe('resolveStateDir', () => {
+  it('缺省指新目录', () => {
     assert.match(resolveStateDir('', { DSH_HOME: '/tmp/xxx-dsh', HOME: '/tmp' }), /warp-prism$/);
   });
 });

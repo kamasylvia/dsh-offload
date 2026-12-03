@@ -78,10 +78,10 @@ describe('installRoutesDual', () => {
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
-    assert.equal(captured.length, 12);
+    assert.equal(captured.length, 9);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
-      ['/api/warp-prism/config', '/api/warp-prism/gc', '/api/warp-prism/probe/remove', '/api/warp-prism/probe/rename', '/api/warp-prism/probes', '/api/warp-prism/review-session', '/api/warp-prism/scan', '/api/warp-prism/state', '/api/warp-prism/test', '/api/warp-prism/worker/remove', '/api/warp-prism/worker/rename', '/api/warp-prism/workers'],
+      ['/api/warp-prism/config', '/api/warp-prism/gc', '/api/warp-prism/probe/remove', '/api/warp-prism/probe/rename', '/api/warp-prism/probes', '/api/warp-prism/review-session', '/api/warp-prism/scan', '/api/warp-prism/state', '/api/warp-prism/test'],
     );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
@@ -100,7 +100,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(injected, false);
-    assert.equal(captured.length, 12);
+    assert.equal(captured.length, 9);
   });
 
   it('两路皆无 → false + 落盘 miss（不抛）', () => {
@@ -126,7 +126,7 @@ describe('installRoutesDual', () => {
     const conn = {
       fetch: {
         register({ path, methods, fetch }) {
-          if (path === '/api/warp-prism/workers') {
+          if (path === '/api/warp-prism/probes') {
             throw new Error(`connection: exact Fetch route "${path}" is already registered`);
           }
           captured.push({ path, methods, fetch });
@@ -139,9 +139,9 @@ describe('installRoutesDual', () => {
     const paths = captured.map((r) => r.path);
     assert.ok(paths.includes('/api/warp-prism/test'), 'test 路由必须装上');
     assert.ok(paths.includes('/api/warp-prism/gc'), 'gc 路由必须装上');
-    assert.ok(state.routeSkipped.some((s) => s.includes('/api/warp-prism/workers')), '跳过名单必须记录');
+    assert.ok(state.routeSkipped.some((s) => s.includes('/api/warp-prism/probes')), '跳过名单必须记录');
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
-    assert.ok(status.some((s) => s.installed === true && (s.skipped ?? []).some((x) => x.includes('/api/warp-prism/workers'))));
+    assert.ok(status.some((s) => s.installed === true && (s.skipped ?? []).some((x) => x.includes('/api/warp-prism/probes'))));
   });
 
   it('宿主按 path 去重：同一 path 只注册一次（改名/删除走独立 path）', () => {
@@ -170,7 +170,7 @@ describe('路由全链路', () => {
     const payload = JSON.parse(await resp.text());
     assert.equal(payload.ok, true);
     assert.equal(payload.mode, 'relay');
-    assert.equal(payload.workers[0].id, 'omp');
+    assert.equal(payload.probes[0].id, 'omp');
   });
 
   it('PUT config 校验+写盘+热更新（缺头 403，非法值 400）', async () => {
@@ -224,11 +224,11 @@ describe('路由全链路', () => {
     assert.deepEqual(state.config.effortWorkers, { omp: 'high' });
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
     // 默认探机必须已启用
-    const badDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'nope' }, head));
+    const badDefault = await put.fetch(jsonRequest('PUT', { defaultProbe: 'nope' }, head));
     assert.equal(badDefault.status, 400);
-    const okDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'omp' }, head));
+    const okDefault = await put.fetch(jsonRequest('PUT', { defaultProbe: 'omp' }, head));
     assert.equal(okDefault.status, 200);
-    assert.equal(state.config.defaultWorker, 'omp');
+    assert.equal(state.config.defaultProbe, 'omp');
   });
 
   it('加探机：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
@@ -284,17 +284,17 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     state.config.enabled = ['omp', 'kilo'];
-    state.config.defaultWorker = 'kilo';
+    state.config.defaultProbe = 'kilo';
     state.workers.set('kilo', { id: 'kilo', displayName: 'Kilo', command: 'kilo', source: 'custom' });
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
-    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\ndefaultWorker: "kilo"\n', 'utf8');
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\ndefaultProbe: "kilo"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
     const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
-    assert.equal(JSON.parse(await resp.text()).defaultWorker, 'omp');
+    assert.equal(JSON.parse(await resp.text()).defaultProbe, 'omp');
   });
 
   it('删探机：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
@@ -373,7 +373,7 @@ describe('路由全链路', () => {
     assert.equal(typeof health.fake.ok, 'boolean');
     assert.ok(health.fake.at);
     // 测试响应带刷新后的快照：前端整块替换，不再本地合成 ok/experimental。
-    const snap = payload.workers.find((f) => f.id === 'fake');
+    const snap = payload.probes.find((f) => f.id === 'fake');
     assert.ok(snap, 'workers 快照缺被测探机');
     assert.deepEqual(snap.lastTest, health.fake);
     assert.equal(snap.experimental, false);
@@ -456,7 +456,7 @@ describe('绿点语义', () => {
   it('快照必带设置页全部字段（缺一个前端就白屏：Cannot read properties of undefined）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultWorker', 'review', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'workers', 'loadErrors', 'sessions']) {
+    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultProbe', 'review', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'probes', 'loadErrors', 'sessions']) {
       assert.ok(snap[k] !== undefined, `快照缺字段: ${k}`);
     }
     assert.ok(Array.isArray(snap.enabled), 'enabled 必须是数组（前端直接 .slice）');
@@ -464,20 +464,20 @@ describe('绿点语义', () => {
   it('二进制在但没测过 → 未知（null）不显示可用', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    assert.equal(snap.workers[0].ok, null);
-    assert.equal(snap.workers[0].lastTest, null);
+    assert.equal(snap.probes[0].ok, null);
+    assert.equal(snap.probes[0].lastTest, null);
   });
   it('测过 → 跟实测结果走', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } },
       { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
-    assert.equal(snap.workers[0].ok, true);
-    assert.equal(snap.workers[0].lastTest.answer, 'ok');
+    assert.equal(snap.probes[0].ok, true);
+    assert.equal(snap.probes[0].lastTest.answer, 'ok');
   });
   it('二进制没了 → 不可用（无视旧实测）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: false, version: 'spawn ENOENT' } },
       { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
-    assert.equal(snap.workers[0].ok, false);
+    assert.equal(snap.probes[0].ok, false);
   });
 });

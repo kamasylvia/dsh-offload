@@ -6,7 +6,7 @@
 # 分发工具（host 注册，worker 参数选苦力）。
 #
 # 启用：在 profile package.json dependencies 加
-#   "dsh-warp-prism": "link:/Volumes/UNITEK/Documents/Development/dsh-warp-prism"
+#   "dsh-warp-prism": "link:/Volumes/Ext SSD/Documents/Development/dsh/dsh-warp-prism"
 # 并在 dsh.profile.bundles 追加 "dsh-warp-prism"。回滚：删这两行，重启桌面端。
 - insert:
     - id: warp-prism

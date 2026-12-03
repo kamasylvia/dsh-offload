@@ -47,7 +47,7 @@
     "subagent",
     "omp",
     "pi",
-    "offload",
+    "warp-prism",
     "relay"
   ],
   "license": "MIT",
@@ -66,5 +66,5 @@
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.6.6"
+  "version": "0.6.7"
 }

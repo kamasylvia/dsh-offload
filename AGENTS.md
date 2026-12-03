@@ -22,7 +22,7 @@
 - 统一术语 **worker / 苦力**（不再使用 foreman / 工头；CHANGELOG 历史条目除外）。
 - 配置键：`proxyWorkers` / `modelWorkers` / `effortWorkers` / `defaultWorker` / `order`（旧键不兼容）。
 - 工具契约：`warp_worker`，参数 `worker`。
-- 状态目录：`$DSH_HOME/offload`；会话目录 `worker-sessions/`。
+- 状态目录：`$DSH_HOME/warp-prism`；会话目录 `worker-sessions/`。
 - 测试：`npm test`（node:test）。改动提交前必须绿。
 - 配置写盘只在 `lib/store.js`；`config.yml` 是唯一事实源，改动即时热加载。
 

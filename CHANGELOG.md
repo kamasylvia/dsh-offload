@@ -1,4 +1,14 @@
 # Changelog
+
+## 0.6.7
+
+- BREAKING 改名：`dsh-offload` → `dsh-warp-prism`（折跃棱镜；目录、包名、patch layer id、preset id、设置 API、工具名、UI 文案同步改）。
+  - 包名/preset：`dsh-offload` → `dsh-warp-prism`；preset id `offload` → `warp-prism`（UI 名 `Offload` → `折跃棱镜`）
+  - layer 名：`subagent-offload` → `warp-prism`；`offload-prompt` → `warp-prism-prompt`
+  - 工具名：`subagent_worker` → `warp_worker`；`offload_review` → `warp_review`；用户可见报错里的「设置 → 外包」→「设置 → 折跃棱镜」
+  - 设置 API：`/api/offload/*` → `/api/warp-prism/*`；状态目录 `~/.dsh/offload/` → `~/.dsh/warp-prism/`（`migrateLegacyStateDir` 自动搬，一次性）
+  - 升级：桌面端 profile `package.json` 的依赖与 `dsh.profile.bundles` 里 `dsh-offload` 改 `dsh-warp-prism`（link 路径同步改），跑 `dsh plugin --profile desktop install` 后重启桌面端
+
 ## 0.6.6
 
 - **调用 CLI 的代理本插件自己配**：`proxyUrl` 统一地址 + 每苦力开关（`proxyForemen[id]`），开关缺省跟随“有地址即走代理”；只注入 CLI 子进程 env（标准六件套），不碰 DSH 的代理。`mergeConfig`/热加载/watcher 全透传；测试走同 env，测出来即跑起来。
@@ -64,11 +74,11 @@
 
 ## 0.4.0
 
-- BREAKING 改名：`dsh-foremen` → `dsh-warp-prism`（目录、包名、patch layer id、preset id、设置 API、状态目录同步改）。理由：`foremen`（工头）强调"谁指挥谁"，而透传模式恰恰不做指挥，名不副实；`offload`（外包）对两个模式都成立——透传是原样外包，编排是拆解后外包。npm 上 `dsh-tower` / `dsh-router` / `dsh-crew` / `dsh-conductor` / `dsh-dispatch` / `dsh-relay` / `dsh-handoff` 均已被同领域插件占用。
-  - 包名/preset：`dsh-foremen` → `dsh-warp-prism`；preset id `foremen` → `offload`（UI 名 `Foremen` → `Offload`）
-  - 设置 API：`/api/foremen/{state,config}` → `/api/warp-prism/{state,config}`；请求头 `x-dsh-foremen-action` → `x-dsh-warp-prism-action`
-  - 状态目录：`~/.dsh/foremen/` → `~/.dsh/warp-prism/`；调试日志环境变量 `DSH_FOREMEN_DEBUG_FILE` → `DSH_WARP_PRISM_DEBUG_FILE`
-  - 迁移：`cp -R ~/.dsh/foremen/. ~/.dsh/warp-prism/`（`sessions.json` 原样拷入即续轮不断），随后删旧目录
+- BREAKING 改名：`dsh-foremen` → `dsh-offload`（目录、包名、patch layer id、preset id、设置 API、状态目录同步改）。理由：`foremen`（工头）强调"谁指挥谁"，而透传模式恰恰不做指挥，名不副实；`offload`（外包）对两个模式都成立——透传是原样外包，编排是拆解后外包。npm 上 `dsh-tower` / `dsh-router` / `dsh-crew` / `dsh-conductor` / `dsh-dispatch` / `dsh-relay` / `dsh-handoff` 均已被同领域插件占用。
+  - 包名/preset：`dsh-foremen` → `dsh-offload`；preset id `foremen` → `offload`（UI 名 `Foremen` → `Offload`）
+  - 设置 API：`/api/foremen/{state,config}` → `/api/offload/{state,config}`；请求头 `x-dsh-foremen-action` → `x-dsh-offload-action`
+  - 状态目录：`~/.dsh/foremen/` → `~/.dsh/offload/`；调试日志环境变量 `DSH_FOREMEN_DEBUG_FILE` → `DSH_OFFLOAD_DEBUG_FILE`
+  - 迁移：`cp -R ~/.dsh/foremen/. ~/.dsh/offload/`（`sessions.json` 原样拷入即续轮不断），随后删旧目录
   - 领域词 `foreman`（工头）不变：工具名 `subagent_omp` / `subagent_foreman`、配置 `enabled` 列表、YAML `agents.d/*.yml` 语义均照旧
 - 中文模式标签改为「透传」「编排」（原「传声筒」「编排者」），UI 标题「工头（透传 / 编排）」。内部枚举值仍是 `relay` / `orchestrator`。
 

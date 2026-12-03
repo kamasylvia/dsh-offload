@@ -7,7 +7,8 @@
   - 卡拉（Khala）：`independent` → **斩断**（探机各干各的不互通）；`cooperative` → **保留**（探机互通进度）。普通用户理解：斩断 = 各干各的，保留 = 互相通气。
   - 苦力 → **探机**（Probe：跑任务的命令行助手）；工具 `warp_worker` → `warp_probe`（参数 `worker` → `probe`，老参数名仍兼容）；`warp_review` → `warp_probe_review`（参数 `workers` → `probes`，老参数名仍兼容）
   - 设置 API：`/api/warp-prism/workers|worker/rename|worker/remove` → `/api/warp-prism/probes|probe/rename|probe/remove`（老路径留别名不断线）
-  - 版本 0.7.0；`npm test` 128 pass
+  - 版本 0.7.0；`npm test` 127 pass
+  - 折跃同生共死：`runChild` 接 AbortSignal（DSH 取消即 kill 探机子进程，已吐 stdout 照常提 session id 写映射不断联）；`warp_probe` 透 signal + 取消文案与失败区分；折跃卡拉 `khalaRelay`（joined 默认/ severed 各过各的）进折跃模式设置页（塔台卡拉不动，枚举值不动老 config 直接用）
 
 ## 0.6.7
 

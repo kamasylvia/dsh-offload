@@ -64,6 +64,20 @@ describe('dispatch', () => {
     assert.equal(outcome.probeSession, undefined);
   });
 
+  it('abort 杀子进程：cancelled=true 且已吐 session 照提（不断联）', async () => {
+    const outcome = await dispatch(
+      {
+        id: 'fake', command: process.execPath,
+        spawnArgs: ['-e', `console.log('${SESSION_LINE}');setTimeout(()=>{},30000)`, '--'],
+        resumeArgs: [], messageVia: 'argv',
+        sessionIdPattern: DEFAULT_PATTERN, answerSelector: 'agent_end', env: {},
+      },
+      { task: 'hi', cwd: '/tmp', maxTimeMs: 30000, signal: AbortSignal.timeout(800) },
+    );
+    assert.equal(outcome.cancelled, true);
+    assert.equal(outcome.probeSession, '01a2308f-abc');
+  });
+
   it('spawn 失败（命令不存在）返回非零诊断不抛', async () => {
     const outcome = await dispatch(
       {

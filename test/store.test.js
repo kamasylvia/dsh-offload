@@ -26,10 +26,11 @@ function freshDir() {
 describe('writeConfig/readConfig', () => {
   it('往返一致', () => {
     const dir = freshDir();
-    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', enabled: ['omp', 'pi'], defaultProbe: 'pi', order: ['pi', 'omp'], review: { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 } });
+    writeConfig(dir, { mode: 'orchestrator', orchestratorStyle: 'cooperative', khalaRelay: 'severed', enabled: ['omp', 'pi'], defaultProbe: 'pi', order: ['pi', 'omp'], review: { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 } });
     const back = readConfig(dir);
     assert.equal(back.mode, 'orchestrator');
     assert.equal(back.orchestratorStyle, 'cooperative');
+    assert.equal(back.khalaRelay, 'severed');
     assert.deepEqual(back.enabled, ['omp', 'pi']);
     assert.equal(back.defaultProbe, 'pi');
     assert.deepEqual(back.order, ['pi', 'omp']);
@@ -40,6 +41,7 @@ describe('writeConfig/readConfig', () => {
     const back = readConfig(freshDir());
     assert.equal(back.mode, 'relay');
     assert.equal(back.orchestratorStyle, 'independent');
+    assert.equal(back.khalaRelay, 'joined');
     assert.deepEqual(back.enabled, ['omp']);
     assert.deepEqual(back.order, ['omp']);
     assert.deepEqual(back.review, { enabled: false, cleanStreakClose: 3, minVotes: 2, minValidLanes: 4, maxRounds: 5, staleRounds: 3 });

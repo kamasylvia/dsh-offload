@@ -1,16 +1,16 @@
-# dsh-offload bundle layer.
+# dsh-warp-prism bundle layer.
 #
 # 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的苦力派遣：
 # omp provider（provider: omp）；其余 CLI
-#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 subagent_worker
+#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 warp_worker
 # 分发工具（host 注册，worker 参数选苦力）。
 #
 # 启用：在 profile package.json dependencies 加
-#   "dsh-offload": "link:/Volumes/UNITEK/Documents/Development/dsh-offload"
-# 并在 dsh.profile.bundles 追加 "dsh-offload"。回滚：删这两行，重启桌面端。
+#   "dsh-warp-prism": "link:/Volumes/UNITEK/Documents/Development/dsh-warp-prism"
+# 并在 dsh.profile.bundles 追加 "dsh-warp-prism"。回滚：删这两行，重启桌面端。
 - insert:
-    - id: subagent-offload
-      name: dsh-offload
+    - id: warp-prism
+      name: dsh-warp-prism
       config:
         # 下列字段由设置页原生表单渲染（Config schema，见 lib/schema.js）。
         # 透传（默认）/编排。改动即时生效，含已开着的会话（模式热切）。
@@ -22,21 +22,21 @@
         enabled:
           - omp
         # 状态目录（config.yml / sessions.json / worker-sessions / agents.d）。
-        # 缺省 $DSH_HOME/offload。
+        # 缺省 $DSH_HOME/warp-prism。
         stateDir: ''
         # 子进程整轮 deadline（透给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
         maxTime: 2h
-    - id: offload-prompt
-      name: dsh-offload/prompt
+    - id: warp-prism-prompt
+      name: dsh-warp-prism/prompt
       config:
         # 透传 persona / 编排 叠加语的开关，均默认开。
         relayPersona: true
-    - id: preset-offload
+    - id: preset-warp-prism
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: offload
-        name: Offload（透传/编排）
-        description: DSH 外壳：任务外包给本地 CLI 苦力（透传/编排 双模式）。
+        id: warp-prism
+        name: 折跃棱镜（透传/编排）
+        description: DSH 外壳：活甩给本地 CLI 苦力，干完接回继续聊（透传/编排 双模式）。
         order: 1
         plugins:
           - id: agent-instructions
@@ -65,7 +65,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               includeDefaultRoots: false
-              customSkillDirs: !!js "(() => { try { const path = process.getBuiltinModule('node:path'); const mod = process.getBuiltinModule('node:module'); return [path.join(path.dirname(mod.createRequire(baseUrl).resolve('dsh-offload/package.json')), 'agents.d', 'skills')]; } catch { return []; } })()"
+              customSkillDirs: !!js "(() => { try { const path = process.getBuiltinModule('node:path'); const mod = process.getBuiltinModule('node:module'); return [path.join(path.dirname(mod.createRequire(baseUrl).resolve('dsh-warp-prism/package.json')), 'agents.d', 'skills')]; } catch { return []; } })()"
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
             config:

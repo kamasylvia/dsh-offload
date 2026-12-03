@@ -1,8 +1,8 @@
-# dsh-offload — 项目约定
+# dsh-warp-prism — 项目约定
 
 ## 项目记忆：GitHub issues（issues-as-memory）
 
-本仓有远程仓（`kamasylvia/dsh-offload`），项目记忆、进度、计划的唯一事实源 = GitHub issues。
+本仓有远程仓（`kamasylvia/dsh-warp-prism`），项目记忆、进度、计划的唯一事实源 = GitHub issues。
 
 - **Ledger**：`Development ledger`（已置顶/pin，#1）。正文只做精选索引：活跃 backlog 链接 + 一行一条的重要教训（带归属 issue 链接）。
 - **新工作 issue 先行**：先开 issue 再动手；一个 issue 一个主题。正文结构：
@@ -21,7 +21,7 @@
 
 - 统一术语 **worker / 苦力**（不再使用 foreman / 工头；CHANGELOG 历史条目除外）。
 - 配置键：`proxyWorkers` / `modelWorkers` / `effortWorkers` / `defaultWorker` / `order`（旧键不兼容）。
-- 工具契约：`subagent_worker`，参数 `worker`。
+- 工具契约：`warp_worker`，参数 `worker`。
 - 状态目录：`$DSH_HOME/offload`；会话目录 `worker-sessions/`。
 - 测试：`npm test`（node:test）。改动提交前必须绿。
 - 配置写盘只在 `lib/store.js`；`config.yml` 是唯一事实源，改动即时热加载。

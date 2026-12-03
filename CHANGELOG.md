@@ -20,7 +20,7 @@
 
 ## 0.6.3
 
-- **改名/删除走独立 path**：宿主按 path 去重注册，同 path 多 method（POST/PATCH/DELETE 共用 `/api/offload/workers`）后注册的永撞车——重启也好不了。改名 `POST /api/offload/worker/rename`、删除 `POST /api/offload/worker/remove`，id 走 JSON body；对照测试加 path 唯一断言。修重启后依然删不掉 kilo.
+- **改名/删除走独立 path**：宿主按 path 去重注册，同 path 多 method（POST/PATCH/DELETE 共用 `/api/warp-prism/workers`）后注册的永撞车——重启也好不了。改名 `POST /api/warp-prism/worker/rename`、删除 `POST /api/warp-prism/worker/remove`，id 走 JSON body；对照测试加 path 唯一断言。修重启后依然删不掉 kilo.
 
 ## 0.6.2
 
@@ -37,7 +37,7 @@
 ## 0.6.0
 
 - **「添加」按钮常驻**：不再依赖先扫描；点开就地列出本机 CLI 候选，选中即加；「重新扫描」移到「添加」右边，组头只留计数。
-- **苦力名称可选**：新增/改名都可留空，缺省跟外包的 agent（`command`）走；所有苦力行内可「重命名」（`PATCH /api/offload/workers`，内置改名种子 `agents.d/<id>.yml` 落盘）；内置「删除」置灰不可点。
+- **苦力名称可选**：新增/改名都可留空，缺省跟外包的 agent（`command`）走；所有苦力行内可「重命名」（`PATCH /api/warp-prism/workers`，内置改名种子 `agents.d/<id>.yml` 落盘）；内置「删除」置灰不可点。
 - **移除单苦力并发限制**：删掉 `ForemanQueue`，同一苦力的多个任务可并行；`sessions.json` 改为同步读-改-写防并发互覆。
 - **移除广播**：host 描述与 README 里的广播残留一并清掉（编排模式的合作模式已取代）。
 - **移除自配苦力**：不再展示 `agents.d/*.yml` 路径，删除包内 `agents.d/samples` 与 README；苦力统一由设置页添加。
@@ -56,7 +56,7 @@
 - **加/删苦力不再需要重启桌面端**。三处断链一次修完：
   - `lib/index.js` 的 `subagent_foreman.execute` 引用了从未声明的 `enabledSet`——每次调用都抛 `ReferenceError`，自定义苦力根本派不出去。改为运行时读 `state.config.enabled`（热加载后已换新对象，不缓存）。
   - `subagent_foreman` 的描述与 `foreman` 参数说明原在 apply 时一次性生成，新加的 id 模型看不见。改为 `syncProviders` 每轮就地重算，启用列表一变同轮刷新。
-  - `POST /api/offload/workers` 只写 `agents.d/<id>.yml` 不动 `enabled`，`DELETE` 也不摘；现在两者都经 `commitConfig()` 写回 `config.yml` 并触发热注册/卸载。
+  - `POST /api/warp-prism/workers` 只写 `agents.d/<id>.yml` 不动 `enabled`，`DELETE` 也不摘；现在两者都经 `commitConfig()` 写回 `config.yml` 并触发热注册/卸载。
 - `commitConfig()` 统一「写盘 → 重读 → 同步 `_lastWritten` → 队列并发 → 订阅 → syncProviders」，避免 watcher 把自家写入当外部改动再跑一轮。
 - `config.yml` 的 watcher 现在 enabled 变化也调 `syncProviders`（原来只打一句「需重启」）。
 - `assertWrite` 增加 `{ body: false }`：DELETE 没有请求体，不再被 content-type 检查拦成 415。
@@ -64,11 +64,11 @@
 
 ## 0.4.0
 
-- BREAKING 改名：`dsh-foremen` → `dsh-offload`（目录、包名、patch layer id、preset id、设置 API、状态目录同步改）。理由：`foremen`（工头）强调"谁指挥谁"，而透传模式恰恰不做指挥，名不副实；`offload`（外包）对两个模式都成立——透传是原样外包，编排是拆解后外包。npm 上 `dsh-tower` / `dsh-router` / `dsh-crew` / `dsh-conductor` / `dsh-dispatch` / `dsh-relay` / `dsh-handoff` 均已被同领域插件占用。
-  - 包名/preset：`dsh-foremen` → `dsh-offload`；preset id `foremen` → `offload`（UI 名 `Foremen` → `Offload`）
-  - 设置 API：`/api/foremen/{state,config}` → `/api/offload/{state,config}`；请求头 `x-dsh-foremen-action` → `x-dsh-offload-action`
-  - 状态目录：`~/.dsh/foremen/` → `~/.dsh/offload/`；调试日志环境变量 `DSH_FOREMEN_DEBUG_FILE` → `DSH_OFFLOAD_DEBUG_FILE`
-  - 迁移：`cp -R ~/.dsh/foremen/. ~/.dsh/offload/`（`sessions.json` 原样拷入即续轮不断），随后删旧目录
+- BREAKING 改名：`dsh-foremen` → `dsh-warp-prism`（目录、包名、patch layer id、preset id、设置 API、状态目录同步改）。理由：`foremen`（工头）强调"谁指挥谁"，而透传模式恰恰不做指挥，名不副实；`offload`（外包）对两个模式都成立——透传是原样外包，编排是拆解后外包。npm 上 `dsh-tower` / `dsh-router` / `dsh-crew` / `dsh-conductor` / `dsh-dispatch` / `dsh-relay` / `dsh-handoff` 均已被同领域插件占用。
+  - 包名/preset：`dsh-foremen` → `dsh-warp-prism`；preset id `foremen` → `offload`（UI 名 `Foremen` → `Offload`）
+  - 设置 API：`/api/foremen/{state,config}` → `/api/warp-prism/{state,config}`；请求头 `x-dsh-foremen-action` → `x-dsh-warp-prism-action`
+  - 状态目录：`~/.dsh/foremen/` → `~/.dsh/warp-prism/`；调试日志环境变量 `DSH_FOREMEN_DEBUG_FILE` → `DSH_WARP_PRISM_DEBUG_FILE`
+  - 迁移：`cp -R ~/.dsh/foremen/. ~/.dsh/warp-prism/`（`sessions.json` 原样拷入即续轮不断），随后删旧目录
   - 领域词 `foreman`（工头）不变：工具名 `subagent_omp` / `subagent_foreman`、配置 `enabled` 列表、YAML `agents.d/*.yml` 语义均照旧
 - 中文模式标签改为「透传」「编排」（原「传声筒」「编排者」），UI 标题「工头（透传 / 编排）」。内部枚举值仍是 `relay` / `orchestrator`。
 

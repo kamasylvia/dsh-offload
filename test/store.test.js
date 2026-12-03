@@ -9,11 +9,13 @@ import { join } from 'node:path';
 
 import {
   dropHealth,
+  migrateLegacyStateDir,
   proxyEnvForConfig,
   readConfig,
   readHealth,
   readSessions,
   recordTestResults,
+  resolveStateDir,
   writeConfig,
   writeSessions,
 } from '../lib/store.js';
@@ -125,5 +127,33 @@ describe('proxy', () => {
     const { writeFileSync } = process.getBuiltinModule('node:fs');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\nproxyWorkers:\n  - "x"\n');
     assert.throws(() => readConfig(dir), /proxyWorkers 须为映射/);
+  });
+});
+
+describe('migrateLegacyStateDir', () => {
+  it('老目录搬家到新目录（一次性）', () => {
+    const { mkdirSync, writeFileSync, existsSync } = process.getBuiltinModule('node:fs');
+    const root = freshDir();
+    const legacy = join(root, 'offload');
+    const next = join(root, 'warp-prism');
+    mkdirSync(join(legacy, 'agents.d'), { recursive: true });
+    writeFileSync(join(legacy, 'sessions.json'), '{}');
+    writeFileSync(join(legacy, 'agents.d', 'omp.yml'), 'id: omp\n');
+    assert.equal(migrateLegacyStateDir(legacy, next), true);
+    assert.equal(existsSync(join(next, 'sessions.json')), true);
+    assert.equal(existsSync(join(next, 'agents.d', 'omp.yml')), true);
+    assert.equal(existsSync(join(legacy, 'sessions.json')), false);
+  });
+  it('新目录已存在则不动', () => {
+    const { mkdirSync } = process.getBuiltinModule('node:fs');
+    const root = freshDir();
+    const legacy = join(root, 'offload');
+    const next = join(root, 'warp-prism');
+    mkdirSync(legacy, { recursive: true });
+    mkdirSync(next, { recursive: true });
+    assert.equal(migrateLegacyStateDir(legacy, next), false);
+  });
+  it('resolveStateDir 缺省指新目录', () => {
+    assert.match(resolveStateDir('', { DSH_HOME: '/tmp/xxx-dsh', HOME: '/tmp' }), /warp-prism$/);
   });
 });

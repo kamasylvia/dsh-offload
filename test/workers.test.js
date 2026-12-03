@@ -118,7 +118,7 @@ describe('loadWorkers', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-'));
     mkdirSync(join(dir, 'agents.d'));
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), [
-      '# 由 dsh-offload 设置页扫描本机 CLI 后生成（id=kilo）。',
+      '# 由 dsh-warp-prism 设置页扫描本机 CLI 后生成（id=kilo）。',
       'id: kilo',
       'displayName: "Kilo"',
       'command: kilo',

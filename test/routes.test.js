@@ -45,7 +45,7 @@ function fakeState(dir) {
     }]]),
     worker(id) {
       const def = this.workers.get(id);
-      if (!def) throw new Error(`subagent-offload: 未知苦力 "${id}"`);
+      if (!def) throw new Error(`warp-prism: 未知苦力 "${id}"`);
       return def;
     },
     probes: { omp: { ok: true, version: 'omp v19.3.0' } },
@@ -53,7 +53,7 @@ function fakeState(dir) {
   };
 }
 
-function jsonRequest(method, body, headers = {}, url = 'http://localhost/api/offload/state') {
+function jsonRequest(method, body, headers = {}, url = 'http://localhost/api/warp-prism/state') {
   return {
     method,
     url,
@@ -81,7 +81,7 @@ describe('installRoutesDual', () => {
     assert.equal(captured.length, 9);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
-      ['/api/offload/config', '/api/offload/gc', '/api/offload/review-session', '/api/offload/scan', '/api/offload/state', '/api/offload/test', '/api/offload/worker/remove', '/api/offload/worker/rename', '/api/offload/workers'],
+      ['/api/warp-prism/config', '/api/warp-prism/gc', '/api/warp-prism/review-session', '/api/warp-prism/scan', '/api/warp-prism/state', '/api/warp-prism/test', '/api/warp-prism/worker/remove', '/api/warp-prism/worker/rename', '/api/warp-prism/workers'],
     );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
@@ -126,7 +126,7 @@ describe('installRoutesDual', () => {
     const conn = {
       fetch: {
         register({ path, methods, fetch }) {
-          if (path === '/api/offload/workers') {
+          if (path === '/api/warp-prism/workers') {
             throw new Error(`connection: exact Fetch route "${path}" is already registered`);
           }
           captured.push({ path, methods, fetch });
@@ -137,11 +137,11 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual({ connection: conn }, state, logger, dir);
     assert.equal(ok, true);
     const paths = captured.map((r) => r.path);
-    assert.ok(paths.includes('/api/offload/test'), 'test 路由必须装上');
-    assert.ok(paths.includes('/api/offload/gc'), 'gc 路由必须装上');
-    assert.ok(state.routeSkipped.some((s) => s.includes('/api/offload/workers')), '跳过名单必须记录');
+    assert.ok(paths.includes('/api/warp-prism/test'), 'test 路由必须装上');
+    assert.ok(paths.includes('/api/warp-prism/gc'), 'gc 路由必须装上');
+    assert.ok(state.routeSkipped.some((s) => s.includes('/api/warp-prism/workers')), '跳过名单必须记录');
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
-    assert.ok(status.some((s) => s.installed === true && (s.skipped ?? []).some((x) => x.includes('/api/offload/workers'))));
+    assert.ok(status.some((s) => s.installed === true && (s.skipped ?? []).some((x) => x.includes('/api/warp-prism/workers'))));
   });
 
   it('宿主按 path 去重：同一 path 只注册一次（改名/删除走独立 path）', () => {
@@ -164,7 +164,7 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const get = captured.find((r) => r.path === '/api/offload/state');
+    const get = captured.find((r) => r.path === '/api/warp-prism/state');
     const resp = await get.fetch(jsonRequest('GET'));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
@@ -178,19 +178,19 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const put = captured.find((r) => r.path === '/api/offload/config');
+    const put = captured.find((r) => r.path === '/api/warp-prism/config');
 
     // 无管理头 → 403
     const r403 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator' }));
     assert.equal(r403.status, 403);
 
     // 非法 mode → 400 且不写盘
-    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    const r400 = await put.fetch(jsonRequest('PUT', { mode: 'bogus' }, { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(r400.status, 400);
     assert.equal(state.config.mode, 'relay');
 
     // 合法 → 200 + state 更新 + config.yml 落盘
-    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', orchestratorStyle: 'cooperative' }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    const r200 = await put.fetch(jsonRequest('PUT', { mode: 'orchestrator', orchestratorStyle: 'cooperative' }, { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(r200.status, 200);
     assert.equal(state.config.mode, 'orchestrator');
     assert.equal(state.config.orchestratorStyle, 'cooperative');
@@ -202,8 +202,8 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const put = captured.find((r) => r.path === '/api/offload/config');
-    const head = { 'x-dsh-offload-action': '1', 'content-type': 'application/json' };
+    const put = captured.find((r) => r.path === '/api/warp-prism/config');
+    const head = { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' };
     // 非法 proxyUrl → 400
     const bad = await put.fetch(jsonRequest('PUT', { proxyUrl: 'not-a-url' }, head));
     assert.equal(bad.status, 400);
@@ -240,12 +240,12 @@ describe('路由全链路', () => {
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const post = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('POST'));
+    const post = captured.find((r) => r.path === '/api/warp-prism/workers' && r.methods.includes('POST'));
 
     const resp = await post.fetch(jsonRequest('POST', {
       id: 'kilo',
       def: { displayName: 'Kilo', command: 'kilo', spawnArgs: ['run'], resumeArgs: ['run', '--session', '{session}'] },
-    }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    }, { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
 
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
@@ -268,13 +268,13 @@ describe('路由全链路', () => {
     state.stateDir = dir;
     state.syncProviders = () => {};
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const post = captured.find((r) => r.path === '/api/offload/workers' && r.methods.includes('POST'));
+    const post = captured.find((r) => r.path === '/api/warp-prism/workers' && r.methods.includes('POST'));
     // 预埋一条陈旧失败记录（之前删掉的同名苦力留下的）。
     writeFileSync(join(dir, 'health.json'), JSON.stringify({ kilo: { ok: false, error: 'old' } }));
     const resp = await post.fetch(jsonRequest('POST', {
       id: 'kilo',
       def: { displayName: 'Kilo', command: 'kilo', spawnArgs: ['run'], resumeArgs: [] },
-    }, { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+    }, { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
   });
@@ -290,9 +290,9 @@ describe('路由全链路', () => {
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\ndefaultWorker: "kilo"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.equal(JSON.parse(await resp.text()).defaultWorker, 'omp');
   });
@@ -310,10 +310,10 @@ describe('路由全链路', () => {
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
 
     const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
     assert.deepEqual(payload.enabled, ['omp']);
@@ -332,10 +332,10 @@ describe('路由全链路', () => {
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\ndisplayName: "Kilo"\nspawnArgs:\n  - "run"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const patch = captured.find((r) => r.path === '/api/offload/worker/rename');
+    const patch = captured.find((r) => r.path === '/api/warp-prism/worker/rename');
 
     const resp = await patch.fetch(jsonRequest('POST', { id: 'kilo', displayName: '二号苦力' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /displayName: "二号苦力"/);
   });
@@ -347,9 +347,9 @@ describe('路由全链路', () => {
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\ndisplayName: "OMP"\nspawnArgs:\n  - "-p"\n');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const patch = captured.find((r) => r.path === '/api/offload/worker/rename');
+    const patch = captured.find((r) => r.path === '/api/warp-prism/worker/rename');
     const resp = await patch.fetch(jsonRequest('POST', { id: 'omp', displayName: '主苦力' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.match(readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'), /displayName: "主苦力"/);
   });
@@ -364,9 +364,9 @@ describe('路由全链路', () => {
       spawnArgs: [], resumeArgs: [], answerSelector: 'agent_end', probeArgs: ['--version'],
     });
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const test = captured.find((r) => r.path === '/api/offload/test');
+    const test = captured.find((r) => r.path === '/api/warp-prism/test');
     const resp = await test.fetch(jsonRequest('POST', { id: 'fake' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     const payload = JSON.parse(await resp.text());
     const health = JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8'));
@@ -390,9 +390,9 @@ describe('路由全链路', () => {
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\nspawnArgs:\n  - "run"\n');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.equal(JSON.parse(await resp.text()).removed, 'omp');
     assert.equal(state.workers.has('omp'), false);
@@ -422,9 +422,9 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/offload/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 400);
     assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个苦力/);
   });
@@ -434,9 +434,9 @@ describe('路由全链路', () => {
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const put = captured.find((r) => r.path === '/api/offload/config');
+    const put = captured.find((r) => r.path === '/api/warp-prism/config');
     const resp = await put.fetch(jsonRequest('PUT', { enabled: [] },
-      { 'x-dsh-offload-action': '1', 'content-type': 'application/json' }));
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 400);
     assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个可用苦力/);
   });

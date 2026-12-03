@@ -2,7 +2,7 @@
   "bugs": {
     "url": "https://github.com/kamasylvia/dsh-warp-prism/issues"
   },
-  "description": "让大肥鱼摸鱼的折跃插件：DSH 只当折跃门，活全折跃给本地 CLI 探机（omp/pi/codex/kilo/claude）。折跃模式大幅加速（以 omp 为例 10 倍以上），建议 DSH 端用免费/本地/快速/小/便宜模型，思考强度越低越好、最好 off；塔台模式 DSH 当控制塔，只做计划与审核，重 token 的侦查/执行，全交探机，并按多路复审（连续 3 轮清洁、≥2 票定罪、≥4 有效路、5 轮封顶、3 轮无进展即停）硬门禁独立实现多路复审：派过探机的轮次不复审闭环就无法结束。",
+  "description": "DSH 不再亲征——它升起折跃棱镜把整支部队折跃到战场，探机在前线闷头干，执政官只负责养膘。折跃/塔台双模式，已实测 omp。",
   "dsh": {
     "manifestVersion": 1,
     "bundle": {

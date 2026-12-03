@@ -56,7 +56,7 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 |---|---|---|---|---|
 | omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`） |
 
-其余 42 种（18 种 `experimental: true` + 24 种 `headless: false` 占位）一律未实测：参数以 `lib/scan.js` 目录为准，用前先点设置页「测试」验证；`headless: false` 的加得进、跑起来直接拒单（标「待适配」）。欢迎提 issue / PR 认领适配：贴上该 CLI 的 `spawn/resume` 实测参数 + `sessionIdPattern`/`answerSelector` 抓法，`experimental: false` 即摘。
+其余 42 种（18 种 `experimental: true` + 24 种 `headless: false` 占位）一律未实测：参数以 `lib/scan.js` 目录为准，用前先点设置页「测试」验证；`headless: false` 的加得进、跑起来直接拒单（标「待适配」）。适配指引见 [#9](https://github.com/kamasylvia/dsh-warp-prism/issues/9)：三步认领→验证（测试 ok + 真实续轮）→摘标，贴 `spawn/resume` + `messageVia` + `sessionIdPattern`/`answerSelector` + `modelArgs`/`effortArgs` 实测结论再提 PR。
 
 ## 布局
 

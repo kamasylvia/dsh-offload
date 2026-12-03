@@ -50,16 +50,16 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 5. **改名**：任一探机点「重命名」，留空回落 CLI 默认名；改完即时生效。
 6. **mock**：`npm test`（`node --test test/*.test.js`，126 用例）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
 
-## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准，下表为 0.7.0 快照，打死不写死未测的）
+## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准；已实测仅 omp，其余都当未实测，下表为 0.7.0 快照）
 
 | 探机 | spawn | resume | 会话 id 来源 | 状态 |
 |---|---|---|---|---|
-| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`） |
-| pi | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ⚠️ 目录有参未实测（需显式 `--model`，见下） |
-| codex | `codex exec --json -`（stdin 任务） | `codex exec resume {session} -` | `"thread_id":"…"`，答案取 `item.completed` | ⚠️ 同上 |
-| kilo | `kilo run --format json`（argv 任务） | 同上 + `--session {session}` | 首行顶层 `"sessionID":"ses_…"`（大写 D），答案取 `text` 事件 | ⚠️ 同上 |
-| claude | `claude -p --output-format stream-json --verbose` | 同上 + `--resume {session}` | `"session_id":"…"`,答案取 `assistant` 事件（`result` 事件无 text） | ⚠️ 同上 |
-| 其余 13 种 experimental | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ⚠️ 未实测 |
+| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`，其余 42 种一律未实测） |
+| pi | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ❌ 未实测（目录参数仅占位，需显式 `--model`，见下） |
+| codex | `codex exec --json -`（stdin 任务） | `codex exec resume {session} -` | `"thread_id":"…"`,答案取 `item.completed` | ❌ 未实测（目录参数仅占位） |
+| kilo | `kilo run --format json`（argv 任务） | 同上 + `--session {session}` | 首行顶层 `"sessionID":"ses_…"`（大写 D），答案取 `text` 事件 | ❌ 未实测（目录参数仅占位） |
+| claude | `claude -p --output-format stream-json --verbose` | 同上 + `--resume {session}` | `"session_id":"…"`,答案取 `assistant` 事件（`result` 事件无 text） | ❌ 未实测（目录参数仅占位） |
+| 其余 13 种 experimental | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ❌ 未实测 |
 | 24 种 `headless: false` 占位 | —（不起子进程，派遣/测试直接拒单） | — | — | 标「待适配」，只占位 |
 
 pi 注意：默认模型名会过期必须显式 `--model`；`~/.pi/agent/auth.json` 的 key 不认，必须 `export OPENCODE_API_KEY=…`（`omp token opencode-go --raw` 可取）再启动桌面端。

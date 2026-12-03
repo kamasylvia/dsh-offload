@@ -19,7 +19,7 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 - **折跃加速**：DSH 端只做折跃门，建议用免费/本地/快速/小/便宜模型，思考强度越低越好（最好 off）；重活全在探机侧。以 `omp` 为例，同等任务 10 倍以上。
 - **塔台角色**：DSH 当控制塔，负责拆解、计划与审核；所有重 token 的活（侦查、执行）交给探机除非用户另有任务分派。
 - **多路复审（独立开关仅塔台模式）**：**默认关**。设置页的开关只决定**新会话**默认；已开会话在右栏「折跃棱镜」页单独开关。开启后，本轮只要派发过 `warp_probe`，轮次关闭前会被 `agent/turn-stopping` 拦住必须调用 `warp_probe_review` 闭环（轮次/票数/停滞由插件代码判定不依赖任何外部 skill）。lane = 已启用探机，**用不同 CLI/不同模型 的探机做 lane，互补覆盖更全面**；`连续清洁轮数`（3）、`定罪票数`（2）、`最少有效路数`（4）、`最大轮次`（5）、`无进展轮数`（3）可调。
-- **探机**：首次装/升级自动种一个 `omp`（`agents.d/omp.yml`，与其它探机同权，可删/改名；删掉后不会再种）。会话级绑定：首轮 spawn 取 JSONL session 行 id后续 `--resume` 续轮。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `warp_probe` 分发（`probe` 参数选探机）。探机名称可选：留空跟该 CLI 自带名走，也可自定义/重命名。目录跟 orca 适配名单走（43 种；headless 已验证的直接用，其余标「待适配」占位）。
+- **探机**：首次启动若 `agents.d/omp.yml` 不存在则按内置目录种一份（删掉后不再种，`.seeded` 标记保证）。会话级绑定：首轮 spawn 取 JSONL session 行 id后续 `--resume` 续轮。其余本机 CLI（pi/codex/kilo/claude…）在设置页点「添加」扫描加入走 `warp_probe` 分发（`probe` 参数选探机）。探机名称可选：留空跟该 CLI 自带名走，也可自定义/重命名。目录共 43 种：仅 `omp` 已实测（`experimental: false`），其余 18 种 `experimental: true` 待你点「测试」验证，24 种 `headless: false` 是占位（加得进、跑起来直接拒单，标「待适配」）。
 - **模式热切**：改 `mode` 即时生效，**已开着的会话也立刻换**——`lib/prompt.js` watch `config.yml`，一变就对每个活跃 preset 会话重算 tool restrict、persona 与思考强度，不用新开会话、不用重启。
 - **热加载**：加/删探机即时生效——`syncProviders` 撤销旧 provider、补注册新的，`warp_probe` 的描述与 `probe` 参数说明同轮刷新（模型下一轮就看见新 id）。`sessions.json` 里已有会话保持原绑定。
 - **同一 CLI 可加多个**：扫描候选不再排除已存在的 CLI；加第二个 `omp` 自动分配 `omp-2`，两个探机各走独立会话；探机之间不限并发。
@@ -43,20 +43,24 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 
 前置：桌面端已装本包并重启；会话选用 `折跃棱镜（折跃/塔台）` preset。
 
-1. **转交全链路（omp）**：在折跃棱镜会话发一句话任务，DSH 经 `warp_probe`（probe=omp）转交；追问一句引用上文的，命中同一探机会话（续轮）。检查 `~/.dsh/warp-prism/sessions.json` 有映射；**重启桌面端再追问，仍续轮**（持久化验证）。
-2. **restrict dump**：折跃模式下模型可见工具只剩 `warp_probe/ask_user_question`（切塔台模式则全量）。
+1. **转交全链路（omp）**：在折跃棱镜会话发一句话任务，DSH 经 `warp_probe`（probe=omp）转交；追问一句引用上文的，命中同一探机会话（续轮）。检查 `~/.dsh/warp-prism/sessions.json` 有映射（`{probe, probeSession}` 字段）；**重启桌面端再追问，仍续轮**（持久化验证）。
+2. **restrict dump**：折跃模式下模型可见工具只剩 `warp_probe/ask_user_question` 共 2 个（切塔台模式则全量）。
 3. **模式热切**：在一个已开着的折跃棱镜会话里，从右栏「折跃棱镜」页（或设置页）把 `折跃 → 塔台`，不新开会话——**当前会话下一轮**即可直接干活（工具从 3 个变全量）。反向切回来同样即时。
 4. **重复加探机**：设置页/右栏点「添加」→ 再选一次 `OMP`，得到 `omp-2`；两个 `omp` 行都在，各自「测试」可独立连通。
 5. **改名**：任一探机点「重命名」，留空回落 CLI 默认名；改完即时生效。
-6. **mock**：`npm test`（`node --test test/*.test.js`）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
+6. **mock**：`npm test`（`node --test test/*.test.js`，126 用例）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
 
-## resume 语义（已实测，打死不写死未测的）
+## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准，下表为 0.7.0 快照，打死不写死未测的）
 
 | 探机 | spawn | resume | 会话 id 来源 | 状态 |
 |---|---|---|---|---|
-| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测 |
-| pi（扫描目录） | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ✅ 已测（需显式 `--model`，见下） |
-| codex/kilo/claude（扫描目录） | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ⚠️ experimental 未实测 |
+| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`） |
+| pi | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ⚠️ 目录有参未实测（需显式 `--model`，见下） |
+| codex | `codex exec --json -`（stdin 任务） | `codex exec resume {session} -` | `"thread_id":"…"`，答案取 `item.completed` | ⚠️ 同上 |
+| kilo | `kilo run --format json`（argv 任务） | 同上 + `--session {session}` | 首行顶层 `"sessionID":"ses_…"`（大写 D），答案取 `text` 事件 | ⚠️ 同上 |
+| claude | `claude -p --output-format stream-json --verbose` | 同上 + `--resume {session}` | `"session_id":"…"`,答案取 `assistant` 事件（`result` 事件无 text） | ⚠️ 同上 |
+| 其余 13 种 experimental | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ⚠️ 未实测 |
+| 24 种 `headless: false` 占位 | —（不起子进程，派遣/测试直接拒单） | — | — | 标「待适配」，只占位 |
 
 pi 注意：默认模型名会过期必须显式 `--model`；`~/.pi/agent/auth.json` 的 key 不认，必须 `export OPENCODE_API_KEY=…`（`omp token opencode-go --raw` 可取）再启动桌面端。
 
@@ -69,4 +73,4 @@ pi 注意：默认模型名会过期必须显式 `--model`；`~/.pi/agent/auth.j
 - `lib/runner.js` — spawn/resume/答案提取（不限并发）。
 - `lib/store.js` — `config.yml`/`sessions.json` 读写（旧 `maxConcurrency`/`broadcast_*` 键读到即忽略）。
 - `lib/http.js` + `lib/client.js` — 设置页 API + 设置侧栏「折跃棱镜」表单（`settings.section`）。
-- `lib/scan.js` — 本机 CLI 扫描目录（跟 orca 适配名单走 43 种：19 种 headless 已验证，24 种 `headless:false` 占位）+ 连通性测试。
+- `lib/scan.js` — 本机 CLI 扫描目录（共 43 种：仅 omp 已实测，18 种 experimental 待验证，24 种 `headless:false` 占位）+ 连通性测试。

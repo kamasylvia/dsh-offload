@@ -43,26 +43,20 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 
 前置：桌面端已装本包并重启；会话选用 `折跃棱镜（折跃/塔台）` preset。
 
-1. **转交全链路（omp）**：在折跃棱镜会话发一句话任务，DSH 经 `warp_probe`（probe=omp）转交；追问一句引用上文的，命中同一探机会话（续轮）。检查 `~/.dsh/warp-prism/sessions.json` 有映射（`{probe, probeSession}` 字段）；**重启桌面端再追问，仍续轮**（持久化验证）。
+1. **转交全链路**：在折跃棱镜会话发一句话任务，DSH 经 `warp_probe`（probe=omp，omp 仅是当前唯一已实测探机、与其它探机同权）转交；追问一句引用上文的，命中同一探机会话（续轮）。检查 `~/.dsh/warp-prism/sessions.json` 有映射（`{probe, probeSession}` 字段）；**重启桌面端再追问，仍续轮**（持久化验证）。
 2. **restrict dump**：折跃模式下模型可见工具只剩 `warp_probe/ask_user_question` 共 2 个（切塔台模式则全量）。
 3. **模式热切**：在一个已开着的折跃棱镜会话里，从右栏「折跃棱镜」页（或设置页）把 `折跃 → 塔台`，不新开会话——**当前会话下一轮**即可直接干活（工具从 3 个变全量）。反向切回来同样即时。
 4. **重复加探机**：设置页/右栏点「添加」→ 再选一次 `OMP`，得到 `omp-2`；两个 `omp` 行都在，各自「测试」可独立连通。
 5. **改名**：任一探机点「重命名」，留空回落 CLI 默认名；改完即时生效。
 6. **mock**：`npm test`（`node --test test/*.test.js`，126 用例）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
 
-## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准；已实测仅 omp，其余都当未实测，下表为 0.7.0 快照）
+## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准；已实测仅 omp，其余 42 种都当未实测，下表只列已测的）
 
 | 探机 | spawn | resume | 会话 id 来源 | 状态 |
 |---|---|---|---|---|
-| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`，其余 42 种一律未实测） |
-| pi | `pi -p --mode json` | 同上 + `--session {session}` | 同左 | ❌ 未实测（目录参数仅占位，需显式 `--model`，见下） |
-| codex | `codex exec --json -`（stdin 任务） | `codex exec resume {session} -` | `"thread_id":"…"`,答案取 `item.completed` | ❌ 未实测（目录参数仅占位） |
-| kilo | `kilo run --format json`（argv 任务） | 同上 + `--session {session}` | 首行顶层 `"sessionID":"ses_…"`（大写 D），答案取 `text` 事件 | ❌ 未实测（目录参数仅占位） |
-| claude | `claude -p --output-format stream-json --verbose` | 同上 + `--resume {session}` | `"session_id":"…"`,答案取 `assistant` 事件（`result` 事件无 text） | ❌ 未实测（目录参数仅占位） |
-| 其余 13 种 experimental | 见 `lib/scan.js` 目录 | 见目录 | 见目录 | ❌ 未实测 |
-| 24 种 `headless: false` 占位 | —（不起子进程，派遣/测试直接拒单） | — | — | 标「待适配」，只占位 |
+| omp | `omp -p --mode json`（stdin 任务） | `omp -p --mode json --resume {session}` | JSONL 首行 `{"type":"session",…,"id"}` | ✅ 已测（唯一 `experimental: false`） |
 
-pi 注意：默认模型名会过期必须显式 `--model`；`~/.pi/agent/auth.json` 的 key 不认，必须 `export OPENCODE_API_KEY=…`（`omp token opencode-go --raw` 可取）再启动桌面端。
+其余 42 种（18 种 `experimental: true` + 24 种 `headless: false` 占位）一律未实测：参数以 `lib/scan.js` 目录为准，用前先点设置页「测试」验证；`headless: false` 的加得进、跑起来直接拒单（标「待适配」）。
 
 ## 布局
 

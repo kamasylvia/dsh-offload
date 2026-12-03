@@ -84,7 +84,7 @@ describe('advanceReview', () => {
 
 describe('gateDecision', () => {
   const base = { mode: 'orchestrator', sessionReview: true, delegates: 1, approved: false, steers: 0, maxRounds: 5, usableLanes: 4, minValidLanes: 4 };
-  it('派过苦力且未闭环 → steer', () => {
+  it('派过探机且未闭环 → steer', () => {
     assert.equal(gateDecision(base).action, 'steer');
   });
   it('透传/未启用/已闭环/未派发 → reset', () => {

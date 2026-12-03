@@ -1,5 +1,5 @@
 /**
- * workers.js 单元测试：YAML 解析/校验的行号报错、内置定义、名称可选。
+ * workers.js 单元测试：YAML 解析/校验的行号报错、探机定义、名称可选。
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,7 +91,7 @@ describe('locateKeyLine', () => {
 });
 
 describe('loadWorkers', () => {
-  it('空目录没有苦力（omp 也要有 YAML）', async () => {
+  it('空目录没有探机（omp 也要有 YAML）', async () => {
     const { mkdtempSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const dir = mkdtempSync(join(tmpdir(), 'orch-'));

@@ -146,6 +146,6 @@ describe('手写 descriptor 结构对拍', () => {
     assert.deepEqual(resolveConfig({}), ROW_DEFAULTS);
     assert.throws(() => resolveConfig({ mode: 'x' }), /relay/);
     assert.throws(() => resolveConfig({ orchestratorStyle: 'x' }), /independent/);
-    assert.throws(() => resolveConfig({ enabled: [] }), /至少保留 1 个苦力/);
+    assert.throws(() => resolveConfig({ enabled: [] }), /至少保留 1 台探机/);
   });
 });

@@ -37,7 +37,7 @@ describe('writeConfig/readConfig', () => {
     assert.deepEqual(back.review, { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 });
   });
 
-  it('缺省文件回默认（relay/独立/仅 omp）', () => {
+  it('缺省文件回默认（折跃/斩断/仅 omp）', () => {
     const back = readConfig(freshDir());
     assert.equal(back.mode, 'relay');
     assert.equal(back.orchestratorStyle, 'independent');
@@ -83,7 +83,7 @@ describe('health', () => {
     assert.equal(readHealth(dir).kilo.error, 'boom');
     assert.equal(readHealth(dir).kilo.raw, '');
   });
-  it('dropHealth 删单条（增/删苦力清旧账）', () => {
+  it('dropHealth 删单条（增/删探机清旧账）', () => {
     const dir = freshDir();
     recordTestResults(dir, [{ id: 'kilo', ok: false, ms: 100, error: 'x' }]);
     assert.ok(readHealth(dir).kilo);
@@ -110,7 +110,7 @@ describe('proxy', () => {
     assert.equal(off.HTTP_PROXY, '');
     const explicitOff = proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: false } }, 'kilo');
     assert.equal(explicitOff.http_proxy, '');
-    // 别的苦力不受影响
+    // 别的探机不受影响
     assert.equal(proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: true } }, 'omp').http_proxy, '');
   });
   it('config.yml 往返保留代理与模型配置', () => {

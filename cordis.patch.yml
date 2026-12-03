@@ -1,9 +1,9 @@
 # dsh-warp-prism bundle layer.
 #
-# 本插件替代 dsh-subagent-omp（one-shot 无会话），提供会话级绑定的苦力派遣：
+# 本插件替代 dsh-subagent-omp（one-shot 无会话）：DSH 只做折跃门，活折跃给本地 CLI 探机（会话级绑定，不断线）。
 # omp provider（provider: omp）；其余 CLI
-#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 warp_worker
-# 分发工具（host 注册，worker 参数选苦力）。
+#（pi/codex/kilo/claude/自定义）用户自写 agents.d/*.yml，走 warp_probe（probe 参数选探机）。
+# 探机分发工具（host 注册；老参数名 worker 仍兼容）。
 #
 # 启用：在 profile package.json dependencies 加
 #   "dsh-warp-prism": "link:/Volumes/Ext SSD/Documents/Development/dsh/dsh-warp-prism"
@@ -13,15 +13,15 @@
       name: dsh-warp-prism
       config:
         # 下列字段由设置页原生表单渲染（Config schema，见 lib/schema.js）。
-        # 透传（默认）/编排。改动即时生效，含已开着的会话（模式热切）。
+        # 折跃（默认）/塔台。改动即时生效，含已开着的会话（模式热切）。
         mode: relay
-        # 编排子模式：independent（苦力各干各的）/ cooperative（互相通报）。
+        # 卡拉（仅塔台模式）：independent = 斩断（探机各干各的不互通）；cooperative = 保留（探机互通进度）。
         orchestratorStyle: independent
-        # 启用的苦力 id。omp 与其它苦力同权（可删/停用）；同一 CLI 可加多个（omp / omp-2 …）。
+        # 启用的探机 id。omp 与其它探机同权（可删/停用）；同一 CLI 可加多个（omp / omp-2 …）。
         # 设置页加删即时生效，不用重启。
         enabled:
           - omp
-        # 状态目录（config.yml / sessions.json / worker-sessions / agents.d）。
+        # 状态目录（config.yml / sessions.json / probe-sessions / agents.d）。
         # 缺省 $DSH_HOME/warp-prism。
         stateDir: ''
         # 子进程整轮 deadline（透给 CLI 的 resume/新会话，同 dsh-subagent-omp 语义）。
@@ -29,14 +29,14 @@
     - id: warp-prism-prompt
       name: dsh-warp-prism/prompt
       config:
-        # 透传 persona / 编排 叠加语的开关，均默认开。
+        # 折跃 persona / 塔台叠加语的开关，均默认开。
         relayPersona: true
     - id: preset-warp-prism
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: warp-prism
-        name: 折跃棱镜（透传/编排）
-        description: DSH 外壳：活甩给本地 CLI 苦力，干完接回继续聊（透传/编排 双模式）。
+        name: 折跃棱镜（折跃/塔台）
+        description: DSH 外壳：活折跃给本地 CLI 探机，干完接回继续聊（折跃/塔台 双模式）。
         order: 1
         plugins:
           - id: agent-instructions

@@ -45,7 +45,7 @@ function fakeState(dir) {
     }]]),
     worker(id) {
       const def = this.workers.get(id);
-      if (!def) throw new Error(`warp-prism: 未知苦力 "${id}"`);
+      if (!def) throw new Error(`warp-prism: 未知探机 "${id}"`);
       return def;
     },
     probes: { omp: { ok: true, version: 'omp v19.3.0' } },
@@ -78,10 +78,10 @@ describe('installRoutesDual', () => {
     };
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
-    assert.equal(captured.length, 9);
+    assert.equal(captured.length, 12);
     assert.deepEqual(
       [...new Set(captured.map((r) => r.path))].sort(),
-      ['/api/warp-prism/config', '/api/warp-prism/gc', '/api/warp-prism/review-session', '/api/warp-prism/scan', '/api/warp-prism/state', '/api/warp-prism/test', '/api/warp-prism/worker/remove', '/api/warp-prism/worker/rename', '/api/warp-prism/workers'],
+      ['/api/warp-prism/config', '/api/warp-prism/gc', '/api/warp-prism/probe/remove', '/api/warp-prism/probe/rename', '/api/warp-prism/probes', '/api/warp-prism/review-session', '/api/warp-prism/scan', '/api/warp-prism/state', '/api/warp-prism/test', '/api/warp-prism/worker/remove', '/api/warp-prism/worker/rename', '/api/warp-prism/workers'],
     );
     const status = JSON.parse(readFileSync(join(dir, 'routes-status.json'), 'utf8'));
     assert.ok(status.some((s) => s.via === 'raw' && /without inject/.test(s.error ?? '')));
@@ -100,7 +100,7 @@ describe('installRoutesDual', () => {
     const ok = installRoutesDual(rawCtx, state, logger, dir);
     assert.equal(ok, true);
     assert.equal(injected, false);
-    assert.equal(captured.length, 9);
+    assert.equal(captured.length, 12);
   });
 
   it('两路皆无 → false + 落盘 miss（不抛）', () => {
@@ -122,7 +122,7 @@ describe('installRoutesDual', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
-    // 模拟 01:07 现场：workers POST 已被旧实例占用，register 抛 already registered。
+    // 模拟 01:07 现场：probes POST 已被旧实例占用，register 抛 already registered。
     const conn = {
       fetch: {
         register({ path, methods, fetch }) {
@@ -207,7 +207,7 @@ describe('路由全链路', () => {
     // 非法 proxyUrl → 400
     const bad = await put.fetch(jsonRequest('PUT', { proxyUrl: 'not-a-url' }, head));
     assert.equal(bad.status, 400);
-    // 未知苦力 id → 400
+    // 未知探机 id → 400
     const bad2 = await put.fetch(jsonRequest('PUT', { proxyWorkers: { nope: true } }, head));
     assert.equal(bad2.status, 400);
     // 合法：代理 + 开关 + 模型一次写盘
@@ -223,7 +223,7 @@ describe('路由全链路', () => {
     assert.deepEqual(state.config.modelWorkers, { omp: 'foo/bar' });
     assert.deepEqual(state.config.effortWorkers, { omp: 'high' });
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
-    // 默认苦力必须已启用
+    // 默认探机必须已启用
     const badDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'nope' }, head));
     assert.equal(badDefault.status, 400);
     const okDefault = await put.fetch(jsonRequest('PUT', { defaultWorker: 'omp' }, head));
@@ -231,7 +231,7 @@ describe('路由全链路', () => {
     assert.equal(state.config.defaultWorker, 'omp');
   });
 
-  it('加苦力：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
+  it('加探机：写 YAML + 自动纳入 enabled + 热注册 provider（不重启）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -240,7 +240,7 @@ describe('路由全链路', () => {
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const post = captured.find((r) => r.path === '/api/warp-prism/workers' && r.methods.includes('POST'));
+    const post = captured.find((r) => r.path === '/api/warp-prism/probes' && r.methods.includes('POST'));
 
     const resp = await post.fetch(jsonRequest('POST', {
       id: 'kilo',
@@ -258,18 +258,18 @@ describe('路由全链路', () => {
     // 热注册被触发（无需重启）
     assert.ok(syncCalls.length > 0, 'syncProviders 应被调用');
     assert.deepEqual(syncCalls[syncCalls.length - 1], ['omp', 'kilo']);
-    // 增苦力清旧健康账单独测（见下）。
+    // 增探机清旧健康账单独测（见下）。
   });
 
-  it('增苦力清旧健康账：重加回来先显示未知', async () => {
+  it('增探机清旧健康账：重加回来先显示未知', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
     state.stateDir = dir;
     state.syncProviders = () => {};
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const post = captured.find((r) => r.path === '/api/warp-prism/workers' && r.methods.includes('POST'));
-    // 预埋一条陈旧失败记录（之前删掉的同名苦力留下的）。
+    const post = captured.find((r) => r.path === '/api/warp-prism/probes' && r.methods.includes('POST'));
+    // 预埋一条陈旧失败记录（之前删掉的同名探机留下的）。
     writeFileSync(join(dir, 'health.json'), JSON.stringify({ kilo: { ok: false, error: 'old' } }));
     const resp = await post.fetch(jsonRequest('POST', {
       id: 'kilo',
@@ -279,7 +279,7 @@ describe('路由全链路', () => {
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
   });
 
-  it('删默认苦力：默认自动落到下一个', async () => {
+  it('删默认探机：默认自动落到下一个', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -290,14 +290,14 @@ describe('路由全链路', () => {
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\n', 'utf8');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\ndefaultWorker: "kilo"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
     assert.equal(JSON.parse(await resp.text()).defaultWorker, 'omp');
   });
 
-  it('删苦力：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
+  it('删探机：从 enabled 摘除 + 热卸载 provider（不重启）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -310,7 +310,7 @@ describe('路由全链路', () => {
     const syncCalls = [];
     state.syncProviders = () => syncCalls.push(state.config.enabled.slice());
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
 
     const resp = await del.fetch(jsonRequest('POST', { id: 'kilo' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
@@ -323,7 +323,7 @@ describe('路由全链路', () => {
     assert.equal(JSON.parse(readFileSync(join(dir, 'health.json'), 'utf8')).kilo, undefined);
   });
 
-  it('重命名苦力：改 YAML displayName 并热加载', async () => {
+  it('重命名探机：改 YAML displayName 并热加载', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -332,26 +332,26 @@ describe('路由全链路', () => {
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\ndisplayName: "Kilo"\nspawnArgs:\n  - "run"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const patch = captured.find((r) => r.path === '/api/warp-prism/worker/rename');
+    const patch = captured.find((r) => r.path === '/api/warp-prism/probe/rename');
 
-    const resp = await patch.fetch(jsonRequest('POST', { id: 'kilo', displayName: '二号苦力' },
+    const resp = await patch.fetch(jsonRequest('POST', { id: 'kilo', displayName: '二号探机' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
-    assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /displayName: "二号苦力"/);
+    assert.match(readFileSync(join(dir, 'agents.d', 'kilo.yml'), 'utf8'), /displayName: "二号探机"/);
   });
 
-  it('重命名苦力：改 YAML displayName（omp 不特殊）', async () => {
+  it('重命名探机：改 YAML displayName（omp 不特殊）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\ndisplayName: "OMP"\nspawnArgs:\n  - "-p"\n');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const patch = captured.find((r) => r.path === '/api/warp-prism/worker/rename');
-    const resp = await patch.fetch(jsonRequest('POST', { id: 'omp', displayName: '主苦力' },
+    const patch = captured.find((r) => r.path === '/api/warp-prism/probe/rename');
+    const resp = await patch.fetch(jsonRequest('POST', { id: 'omp', displayName: '主探机' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
-    assert.match(readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'), /displayName: "主苦力"/);
+    assert.match(readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'), /displayName: "主探机"/);
   });
 
   it('POST /test 落盘 health.json（绿点只认实测）', async () => {
@@ -374,12 +374,12 @@ describe('路由全链路', () => {
     assert.ok(health.fake.at);
     // 测试响应带刷新后的快照：前端整块替换，不再本地合成 ok/experimental。
     const snap = payload.workers.find((f) => f.id === 'fake');
-    assert.ok(snap, 'workers 快照缺被测苦力');
+    assert.ok(snap, 'workers 快照缺被测探机');
     assert.deepEqual(snap.lastTest, health.fake);
     assert.equal(snap.experimental, false);
   });
 
-  it('删 omp：与其它苦力同权，删 YAML 即消失（唯一规则是至少留 1 个）', async () => {
+  it('删 omp：与其它探机同权，删 YAML 即消失（唯一规则是至少留 1 个）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -390,7 +390,7 @@ describe('路由全链路', () => {
     writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\nspawnArgs:\n  - "run"\n');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n  - "kilo"\n', 'utf8');
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 200);
@@ -417,19 +417,19 @@ describe('路由全链路', () => {
     assert.deepEqual([...state.workers.keys()], ['omp', 'kilo']);
   });
 
-  it('删最后一个苦力 → 400', async () => {
+  it('删最后一台探机 → 400', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
     installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
-    const del = captured.find((r) => r.path === '/api/warp-prism/worker/remove');
+    const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
     const resp = await del.fetch(jsonRequest('POST', { id: 'omp' },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 400);
-    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个苦力/);
+    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 台探机/);
   });
 
-  it('保存 0 个可用苦力 → 400（前端红字展示该错误）', async () => {
+  it('保存 0 台可用探机 → 400（前端红字展示该错误）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];
     const state = fakeState(dir);
@@ -438,7 +438,7 @@ describe('路由全链路', () => {
     const resp = await put.fetch(jsonRequest('PUT', { enabled: [] },
       { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
     assert.equal(resp.status, 400);
-    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 个可用苦力/);
+    assert.match(JSON.parse(await resp.text()).error, /至少保留 1 台可用探机/);
   });
 
 });

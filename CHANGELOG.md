@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- BREAKING 星灵改名：模式/工具/API 全换星灵词（枚举值不动，老 config.yml 直接用）。
+  - 模式中文：透传 → **折跃**（warp mode；DSH 只做折跃门原话转交）；编排 → **塔台**（tower mode；DSH 当控制塔做拆解/计划/审核）
+  - 卡拉（Khala）：`independent` → **斩断**（探机各干各的不互通）；`cooperative` → **保留**（探机互通进度）。普通用户理解：斩断 = 各干各的，保留 = 互相通气。
+  - 苦力 → **探机**（Probe：跑任务的命令行助手）；工具 `warp_worker` → `warp_probe`（参数 `worker` → `probe`，老参数名仍兼容）；`warp_review` → `warp_probe_review`（参数 `workers` → `probes`，老参数名仍兼容）
+  - 设置 API：`/api/warp-prism/workers|worker/rename|worker/remove` → `/api/warp-prism/probes|probe/rename|probe/remove`（老路径留别名不断线）
+  - 版本 0.7.0；`npm test` 128 pass
+
 ## 0.6.7
 
 - BREAKING 改名：`dsh-offload` → `dsh-warp-prism`（折跃棱镜；目录、包名、patch layer id、preset id、设置 API、工具名、UI 文案同步改）。

@@ -110,7 +110,7 @@ describe('model 透传', () => {
       { task: 'hi', cwd: '/tmp', maxTimeMs: 5000, model: 'foo/bar' },
     );
     assert.equal(outcome.spawnError, true);
-    assert.match(outcome.stderrTail, /不支持透传模型/);
+    assert.match(outcome.stderrTail, /不支持折跃模型/);
   });
 });
 

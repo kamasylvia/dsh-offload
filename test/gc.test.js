@@ -62,7 +62,7 @@ describe('collectOrphans', () => {
     assert.ok(existsSync(join(stateDir, 'worker-sessions', 'omp', 'fs-alive')));
   });
 
-  it('DSH 会话已删 → 删映射 + 删苦力会话目录', () => {
+  it('DSH 会话已删 → 删映射 + 删探机会话目录', () => {
     const { dshHome, stateDir } = fixture({
       liveIds: ['alive'],
       mappings: { 'session:gone::omp': { worker: 'omp', workerSession: 'fs-gone', updatedAt: 'x' } },

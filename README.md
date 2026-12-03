@@ -50,7 +50,7 @@ DSH 只当折跃门，活全折跃给本地 CLI 探机（Probe：你的机械哨
 5. **改名**：任一探机点「重命名」，留空回落 CLI 默认名；改完即时生效。
 6. **mock**：`npm test`（`node --test test/*.test.js`，126 用例）覆盖 Config schema 五字段、行/文件合并、YAML 行号报错、答案提取、config 往返、唯一 id 分配、改名路由。
 
-## resume 语义（目录即代码：`lib/scan.js` CLI_CATALOG 为准；已实测仅 omp，其余 42 种都当未实测，下表只列已测的）
+## 探机适配状态（目录即代码：`lib/scan.js` CLI_CATALOG 为准；已实测仅 omp，其余 42 种都当未实测，下表只列已测的）
 
 | 探机 | spawn | resume | 会话 id 来源 | 状态 |
 |---|---|---|---|---|

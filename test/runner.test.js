@@ -178,4 +178,19 @@ describe('ensureWarpMcp', () => {
     assert.deepEqual(doc.mcpServers.mine, { command: 'x' });
     assert.ok(doc.mcpServers.warp);
   });
+
+  it('同时写 .omp/.gitignore 挡住 mcp.json（已有内容不覆盖）', async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync, readFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'warp-mcp-'));
+    mkdirSync(join(dir, '.omp'), { recursive: true });
+    writeFileSync(join(dir, '.omp', '.gitignore'), 'cache/', 'utf8');
+    ensureWarpMcp(dir, '/x/mcp-server.js', '/s');
+    const text = readFileSync(join(dir, '.omp', '.gitignore'), 'utf8');
+    assert.match(text, /^cache\/$/m, '用户已有规则保留');
+    assert.match(text, /^mcp\.json$/m, 'mcp.json 进 ignore');
+    ensureWarpMcp(dir, '/x/mcp-server.js', '/s');
+    assert.equal(readFileSync(join(dir, '.omp', '.gitignore'), 'utf8'), text, '重复注入不重复追加');
+  });
 });

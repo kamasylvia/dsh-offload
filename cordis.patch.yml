@@ -19,9 +19,10 @@
         orchestratorStyle: independent
         # 折跃卡拉：joined = 同生共死（DSH 停则杀探机，上下文保留下次续）；severed = 各过各的（默认 joined）。
         khalaRelay: joined
-        # 启用的探机 id。omp 与其它探机同权（可删/停用）；同一 CLI 可加多个（omp / omp-2 …）。
-        # 设置页加删即时生效，不用重启。
+        # 启用的探机 id。pi 内置（SDK 直调）是初始默认探机；omp 与其它探机同权（可删/停用）。
+        # 同一 CLI 可加多个（omp / omp-2 …）。设置页加删即时生效，不用重启。
         enabled:
+          - pi
           - omp
         # 状态目录（config.yml / sessions.json / probe-sessions / agents.d）。
         # 缺省 $DSH_HOME/warp-prism。

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.5
+
+- BREAKING 去掉每探机「模型 / 思考强度」配置：`config.yml` 不再有 `modelWorkers` / `effortWorkers`，设置页与右栏卡片删掉这两个输入框，`warp_probe` 不再接受 `model` / `effort` 参数，插件也不再往 CLI 透传 `--model` / `--thinking`。老 `config.yml` 里残留的这两个键读到即丢，下次写盘自动清掉（不报错）。
+- README 新增「模型与思考强度：不归本插件管」，强烈建议用 magpie 这类统一管理本地 CLI 模型/思考强度的软件切换；插件只管派发目标。
+- `pi` 实测通过：SDK 首轮 + 续轮（`SessionManager.findById`）跑通（实测 `PIOK` → 续轮仍 `PIOK`, continued=true），从目录里摘掉 `experimental`（`lib/scan.js`），README 适配表加 `pi` 行（现为 `pi`/`omp` 两种已实测）。
+- 清理 pi SDK 里的死代码：`RuntimeCredentials` 走的是未导出深路径（`ERR_PACKAGE_PATH_NOT_EXPORTED`），等于从未生效；连带删掉 `OPENCODE_GO_KEY` 注入、`resolvePiModel` 选模型、`setThinkingLevel`——与「模型/思考强度不归插件管」一致，认证只读 `~/.pi/agent/auth.json`。
+- `engines.node` `>=20.11` → `>=22.19`（pi SDK 要求；原声明会让 node 20 装得上但跑不起来）。
+- README 与代码对齐：`pi`/`omp` 实测状态与 17 种 experimental 计数、「三个入口」、验证步骤工具数 2、布局补 `pi-sdk/pi-tools/mcp-server/review/gc/debug`、安装需 `npm install`（link 安装）、回滚说明补 `.omp/mcp.json`/`.gitignore` 副作用、「零依赖」改为「不依赖 schemastery」。
+- 修探机工作目录取错：DSH 的 agent 没有顶层 `cwd`，工作区在 `agent.session.cwd`；原代码只读 `agent.cwd`，取不到就回落 `process.cwd()`（DSH 安装目录 `~/.dsh/profiles/desktop`，那里的 `node_modules/dsh-warp-prism` 是软链副本）——探机因此在错误目录里干活、读到的是插件自己的 README，答什么都绕着 omp/pi 讲。新增 `workspaceCwdOf()`（`lib/index.js`）供 `warp_probe` / `warp_probe_review` / 复审门禁统一取目录。
+- pi 续轮加兜底：`SessionManager.findById` 按 cwd 过滤，工作目录修正后老映射（按旧 cwd 建的）会「找不回」；新增 `findSessionFile()`（`lib/pi-sdk.js`）按文件名在 `probe-sessions/pi` 里捞回，续轮不断。
+- 设置页「加载中…」加固（未复现，先消灭卡死态）：`SectionBody` 的 `t` 加本地兜底（宿主 `inject` 不生效时不再整段渲染报错）；`settings.section` 与右栏一样显式透传 `t`；状态请求加 15s 超时，卡住就转错误态并显示「超时（15s 无响应）」而不是永远转圈。
+- `dropPiSession` 不再是无调用方的死导出：改为按会话 id 丢弃所有 cwd 下的内存副本（返回丢弃条数），并在 `POST /api/warp-prism/gc` 真删孤儿时调用，避免常驻进程一直攥着已回收会话。
+- 设置页「卡拉（折跃）」行加说明：内置 `pi` 走 SDK 在 DSH 进程内运行，DSH 停必然一起停，对 pi 恒等同「保留」；「斩断」只对 `omp` 等 CLI 子进程探机有效。README 同步。
+- 修「清理孤儿会话」成功提示被吞：`gcOrphans` 先 `say(结果)` 再 `load()`，而 `load()` 用整体替换把 `message` 清回空串。`load()` 改为函数式合并（保留 message/tone 与展开态/选择器/改名态，服务器实测结果打底不覆盖正在跑的状态）；`say()` 也改函数式，避免异步回调拿旧 state 覆盖新数据。
+- 清理孤儿会话的提示改口径：0 条也报「清理成功：没有孤儿会话」（绿色），有则「清理成功，已清理 N 个孤儿会话」；顺带补上 zh 缺的 `gcDone`/`gcSessions` 两个键（之前中文会直接显示键名）。
+- `npm test` 145 pass。
+
+## 0.7.4
+
+- 修 warp_steer 只写不读（递话石沉大海）：`lib/index.js` 在 `agent/turn-stopping` 收割 `steer.json` 并 `agent.steer()` 喂回；队列逻辑抽成 `drainSteerQueue`（`lib/store.js`，读后清空、非 JSON 行原样递）。pi 与 omp 两侧写入方回执文案同步改真。
+- 修 typebox 依赖靠传递：`typebox` 进 dependencies，删掉按 pi 内部 chunk 路径兜底的脆弱写法（pi 升级即失效）；缺失时抛明确安装提示。
+- 内置 pi 是初始默认探机：`DEFAULT_CONFIG.enabled/order` = `['pi','omp']`，`cordis.patch.yml` 同步；`mergeConfig` 与设置页校验都强制内置探机留在 enabled（老 config.yml 只有 omp 自动补 pi，不用手改），卡片启用开关对内置探机禁用。
+- 依赖落地：`npm install` 后 `@earendil-works/pi-coding-agent` / `typebox` / `@modelcontextprotocol/sdk` / `undici` 全部可解析；`npm test` 140 pass。
+- omp MCP 注入不再脏用户仓库：注入时同写 `.omp/.gitignore`（`mcp.json`），已有规则保留、重复注入不重复追加（实测 `git check-ignore` 命中，`.omp/mcp.json` 不进版本库）。实测 omp 19.4.1 确实加载 `.omp/mcp.json`（marker server 被 spawn），路径本身不变。
+- 去掉插件侧硬绑的 `OPENCODE_GO_KEY` 注入：pi SDK 自己读 `~/.pi/agent/auth.json`、缺省再吃进程 env（`lib/pi-sdk.js` `ensureRuntime`），插件层把别家 key 当它用是多余耦合。
+
 ## 0.7.3
 
 - 折跃 pi 探机 SDK 工具面补齐（Refs #13）：`getSession` 显式挂 `DefaultResourceLoader` + `extensionFactories`（`createCodemodeExtension({mode:'on'})`、`createToolSearchExtension()`、`createMcpExtension()`，见 pi SDK `examples/sdk/14-codemode-mcp.ts`），`SettingsManager.applyOverrides({defaultTools:['+codemode','+tool_search']})` 激活注册态 inactive 的二者，`createAgentSession` 后调 `session.bindExtensions({})` 触发 `session_start` 连 MCP（失败抛错不静默）；文件扩展（`todo.ts`、`subagent/`）由 loader 按 `getAgentDir()` 自动发现，不 vendor。实测 `getActiveToolNames()`：`read, bash, edit, write, codemode, tool_search, subagent, todo, mcp, mcp__1mcp, warp_state, warp_steer, warp_local`；真调用验证：`codemode` 数 `lib/*.js`=15 对，`mcp`（1mcp `web_search`）答 Paris 对；`npm test` 135 pass。

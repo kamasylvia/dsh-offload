@@ -210,7 +210,7 @@ describe('路由全链路', () => {
     // 未知探机 id → 400
     const bad2 = await put.fetch(jsonRequest('PUT', { proxyWorkers: { nope: true } }, head));
     assert.equal(bad2.status, 400);
-    // 合法：代理 + 开关 + 模型一次写盘
+    // 合法：代理 + 开关写盘（模型/思考强度已不归插件管，提交了也不落盘）
     const ok = await put.fetch(jsonRequest('PUT', {
       proxyUrl: 'http://127.0.0.1:10809',
       proxyWorkers: { omp: true },
@@ -220,8 +220,8 @@ describe('路由全链路', () => {
     assert.equal(ok.status, 200);
     assert.equal(state.config.proxyUrl, 'http://127.0.0.1:10809');
     assert.deepEqual(state.config.proxyWorkers, { omp: true });
-    assert.deepEqual(state.config.modelWorkers, { omp: 'foo/bar' });
-    assert.deepEqual(state.config.effortWorkers, { omp: 'high' });
+    assert.equal(state.config.modelWorkers, undefined, '模型不归插件管：不落盘');
+    assert.equal(state.config.effortWorkers, undefined, '思考强度不归插件管：不落盘');
     assert.match(readFileSync(join(dir, 'config.yml'), 'utf8'), /proxyUrl:/);
     // 默认探机必须已启用
     const badDefault = await put.fetch(jsonRequest('PUT', { defaultProbe: 'nope' }, head));
@@ -515,7 +515,7 @@ describe('绿点语义', () => {
   it('快照必带设置页全部字段（缺一个前端就白屏：Cannot read properties of undefined）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-h-'));
     const snap = snapshot(snapState(dir, { omp: { ok: true, version: 'omp/19.4.0' } }));
-    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultProbe', 'review', 'proxyUrl', 'proxyWorkers', 'modelWorkers', 'probes', 'loadErrors', 'sessions']) {
+    for (const k of ['mode', 'orchestratorStyle', 'enabled', 'defaultProbe', 'review', 'proxyUrl', 'proxyWorkers', 'probes', 'loadErrors', 'sessions']) {
       assert.ok(snap[k] !== undefined, `快照缺字段: ${k}`);
     }
     assert.ok(Array.isArray(snap.enabled), 'enabled 必须是数组（前端直接 .slice）');
@@ -538,5 +538,15 @@ describe('绿点语义', () => {
     const snap = snapshot(snapState(dir, { omp: { ok: false, version: 'spawn ENOENT' } },
       { omp: { ok: true, ms: 5000, answer: 'ok', error: '', at: 't' } }));
     assert.equal(snap.probes[0].ok, false);
+  });
+});
+
+describe('探机工作目录解析', () => {
+  it('DSH 的 cwd 在 agent.session.cwd（agent.cwd 通常没有）', async () => {
+    const { workspaceCwdOf } = await import('../lib/index.js');
+    assert.equal(workspaceCwdOf({ session: { cwd: '/w/proj' } }), '/w/proj');
+    assert.equal(workspaceCwdOf({ cwd: '/direct', session: { cwd: '/w/proj' } }), '/direct');
+    assert.equal(workspaceCwdOf({ session: {} }), undefined);
+    assert.equal(workspaceCwdOf(undefined), undefined);
   });
 });

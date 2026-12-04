@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  drainSteerQueue,
   dropHealth,
   proxyEnvForConfig,
   readConfig,
@@ -37,13 +38,13 @@ describe('writeConfig/readConfig', () => {
     assert.deepEqual(back.review, { enabled: true, cleanStreakClose: 4, minVotes: 1, minValidLanes: 3, maxRounds: 6, staleRounds: 2 });
   });
 
-  it('缺省文件回默认（折跃/斩断/仅 omp）', () => {
+  it('缺省文件回默认（折跃/斩断/pi+omp）', () => {
     const back = readConfig(freshDir());
     assert.equal(back.mode, 'relay');
     assert.equal(back.orchestratorStyle, 'independent');
     assert.equal(back.khalaRelay, 'joined');
-    assert.deepEqual(back.enabled, ['omp']);
-    assert.deepEqual(back.order, ['omp']);
+    assert.deepEqual(back.enabled, ['pi', 'omp']);
+    assert.deepEqual(back.order, ['pi', 'omp']);
     assert.deepEqual(back.review, { enabled: false, cleanStreakClose: 3, minVotes: 2, minValidLanes: 4, maxRounds: 5, staleRounds: 3 });
   });
 
@@ -114,16 +115,17 @@ describe('proxy', () => {
     // 别的探机不受影响
     assert.equal(proxyEnvForConfig({ proxyUrl: 'http://127.0.0.1:10809', proxyWorkers: { kilo: true } }, 'omp').http_proxy, '');
   });
-  it('config.yml 往返保留代理与模型配置', () => {
+  it('config.yml 往返保留代理配置；旧的模型/强度键读到即丢', () => {
     const dir = freshDir();
     writeConfig(dir, { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], proxyUrl: 'socks5://127.0.0.1:1080', proxyWorkers: { omp: true, kilo: false }, modelWorkers: { omp: 'm' }, effortWorkers: { omp: 'high' } });
     const back = readConfig(dir);
     assert.equal(back.proxyUrl, 'socks5://127.0.0.1:1080');
     assert.deepEqual(back.proxyWorkers, { omp: true }, 'false 与无条目等价，不脏配置');
-    assert.deepEqual(back.modelWorkers, { omp: 'm' });
-    assert.deepEqual(back.effortWorkers, { omp: 'high' });
+    assert.equal(back.modelWorkers, undefined, '模型不归插件管');
+    assert.equal(back.effortWorkers, undefined, '思考强度不归插件管');
+    assert.doesNotMatch(readFileSync(join(dir, 'config.yml'), 'utf8'), /modelWorkers|effortWorkers/);
   });
-  it('非法 proxyWorkers/modelWorkers 报错带文件行', () => {
+  it('非法 proxyWorkers 报错带文件行', () => {
     const dir = freshDir();
     const { writeFileSync } = process.getBuiltinModule('node:fs');
     writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\nproxyWorkers:\n  - "x"\n');
@@ -134,5 +136,34 @@ describe('proxy', () => {
 describe('resolveStateDir', () => {
   it('缺省指新目录', () => {
     assert.match(resolveStateDir('', { DSH_HOME: '/tmp/xxx-dsh', HOME: '/tmp' }), /warp-prism$/);
+  });
+});
+
+describe('探机递话队列（steer.json）', () => {
+  const write = (dir, lines) => {
+    const { writeFileSync } = process.getBuiltinModule('node:fs');
+    const file = join(dir, 'steer.json');
+    writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+    return file;
+  };
+  it('JSON 行逐条取 message，读后清空', () => {
+    const dir = freshDir();
+    const file = write(dir, [
+      JSON.stringify({ at: '2026-12-04T00:00:00.000Z', message: '要切塔台吗？' }),
+      JSON.stringify({ at: '2026-12-04T00:00:01.000Z', message: '先备份再删' }),
+    ]);
+    assert.deepEqual(drainSteerQueue(file), ['要切塔台吗？', '先备份再删']);
+    assert.equal(readFileSync(file, 'utf8'), '', '读后必须清空，否则每轮重复喂');
+    assert.deepEqual(drainSteerQueue(file), [], '清空后再读无话');
+  });
+  it('无文件/空文件返回空数组（不抛）', () => {
+    const dir = freshDir();
+    assert.deepEqual(drainSteerQueue(join(dir, 'steer.json')), []);
+    assert.deepEqual(drainSteerQueue(write(dir, [])), []);
+  });
+  it('非 JSON 行原样递，空 message 丢弃', () => {
+    const dir = freshDir();
+    const file = write(dir, ['裸文案一行', JSON.stringify({ message: '   ' }), JSON.stringify({ message: '留我' })]);
+    assert.deepEqual(drainSteerQueue(file), ['裸文案一行', '留我']);
   });
 });

@@ -11,7 +11,7 @@ import { Config, mergeConfig } from '../lib/index.js';
 import { buildRefs, resolveConfig } from '../lib/schema.js';
 import { readConfig } from '../lib/store.js';
 
-const ROW_DEFAULTS = { mode: 'relay', orchestratorStyle: 'independent', enabled: ['omp'], stateDir: '', maxTime: '2h' };
+const ROW_DEFAULTS = { mode: 'relay', orchestratorStyle: 'independent', enabled: ['pi', 'omp'], stateDir: '', maxTime: '2h' };
 
 describe('Config schema', () => {
   it('字段齐全，DSH 原生表单可渲染', () => {
@@ -50,15 +50,26 @@ describe('mergeConfig', () => {
     assert.equal(merged.orchestratorStyle, 'cooperative');
   });
 
+  it('内置探机（pi）不进 enabled 也自动补上', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-m-'));
+    const { writeFileSync, mkdirSync } = process.getBuiltinModule('node:fs');
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'config.yml'), 'mode: relay\nenabled:\n  - "omp"\n');
+    // 老 config.yml 只写了 omp：内置 pi 必须被补回（不可删 → 也不可停用）。
+    const merged = mergeConfig({ ...ROW_DEFAULTS }, dir, { info() {}, warn() {}, error() {} });
+    assert.deepEqual(merged.enabled, ['pi', 'omp']);
+  });
+
   it('行有定制 → 行胜出', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-m-'));
     const { writeFileSync, mkdirSync } = process.getBuiltinModule('node:fs');
     mkdirSync(join(dir, 'agents.d'), { recursive: true });
     writeFileSync(join(dir, 'config.yml'), 'mode: orchestrator\nenabled:\n  - "omp"\n');
-    // enabled 与缺省不同 → 行不 pristine → 整行胜出（mode 也回 relay）。
-    const merged = mergeConfig({ ...ROW_DEFAULTS, mode: 'relay', enabled: ['omp', 'pi'] }, dir, { info() {}, warn() {}, error() {} });
+    // 行 enabled 与缺省是不同集合 → 行不 pristine → 整行胜出（mode 也回 relay）。
+    const merged = mergeConfig({ ...ROW_DEFAULTS, mode: 'relay', enabled: ['omp'] }, dir, { info() {}, warn() {}, error() {} });
     assert.equal(merged.mode, 'relay');
-    assert.deepEqual(merged.enabled, ['omp', 'pi']);
+    // 内置 pi 不可停用：行只写 omp 也会被补回。
+    assert.deepEqual(merged.enabled, ['pi', 'omp']);
   });
 });
 

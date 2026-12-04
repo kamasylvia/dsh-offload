@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { installRoutesDual, refreshWorkers, snapshot } from '../lib/index.js';
+import { installRoutesDual, refreshWorkers, resolveDefaultProbe, snapshot } from '../lib/index.js';
 
 const logger = { info() {}, warn() {}, error() {} };
 
@@ -398,6 +398,34 @@ describe('路由全链路', () => {
     assert.equal(state.workers.has('omp'), false);
     assert.deepEqual(readConfigOrder(dir), ['kilo']);
     assert.throws(() => readFileSync(join(dir, 'agents.d', 'omp.yml'), 'utf8'));
+  });
+
+  it('builtin 置顶：pi 首位其余按 order', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'kilo.yml'), 'id: kilo\ncommand: kilo\nspawnArgs:\n  - "run"\n', 'utf8');
+    writeFileSync(join(dir, 'agents.d', 'pi.yml'), 'id: pi\ncommand: pi\nsdk: true\nbuiltin: true\nspawnArgs:\n  - "-p"\n', 'utf8');
+    writeFileSync(join(dir, 'agents.d', 'omp.yml'), 'id: omp\ncommand: omp\nspawnArgs:\n  - "-p"\n', 'utf8');
+    const state = {
+      stateDir: dir,
+      config: { enabled: ['omp', 'kilo', 'pi'], order: ['omp', 'kilo', 'pi'] },
+      workers: new Map(),
+      probes: {},
+      loadErrors: [],
+      logger,
+    };
+    await refreshWorkers(state);
+    assert.deepEqual([...state.workers.keys()], ['pi', 'omp', 'kilo']);
+  });
+
+  it('默认探机：显式优先其次builtin(pi)最后enabled首个', async () => {
+    const st = (enabled, workers, defaultProbe = '') => ({
+      config: { enabled, defaultProbe },
+      workers: new Map(workers.map((id) => [id, { id, builtin: id === 'pi' }])),
+    });
+    assert.equal(resolveDefaultProbe(st(['omp', 'pi'], ['omp', 'pi'])), 'pi');
+    assert.equal(resolveDefaultProbe(st(['omp', 'pi'], ['omp', 'pi'], 'omp')), 'omp');
+    assert.equal(resolveDefaultProbe(st(['omp'], ['omp'])), 'omp');
   });
 
   it('refreshWorkers 按 config.order 排：文件名字典序不影响 #序号', async () => {

@@ -68,7 +68,7 @@
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.8.0",
     "undici": "^7.0.0",

@@ -71,6 +71,7 @@
   "version": "0.7.2",
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.8.0",
-    "undici": "^7.0.0"
+    "undici": "^7.0.0",
+    "@modelcontextprotocol/sdk": "^1.30.0"
   }
 }

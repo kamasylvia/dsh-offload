@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dispatch, extractAnswer, extractSessionId, taskInput } from '../lib/runner.js';
+import { dispatch, ensureWarpMcp, extractAnswer, extractSessionId, taskInput } from '../lib/runner.js';
 
 const SESSION_LINE = '{"type":"session","version":3,"id":"01a2308f-abc","timestamp":"2026-12-01T07:44:13.816Z","cwd":"/tmp"}';
 const AGENT_END = (text) => JSON.stringify({
@@ -150,5 +150,32 @@ describe('headless 守卫', () => {
     );
     assert.equal(outcome.spawnError, true);
     assert.match(outcome.stderrTail, /尚未适配/);
+  });
+});
+
+describe('ensureWarpMcp', () => {
+  it('写入 .omp/mcp.json（幂等，已有不动）', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { readFileSync, existsSync } = await import('node:fs');
+    const dir = mkdtempSync(join(tmpdir(), 'warp-mcp-'));
+    assert.equal(ensureWarpMcp(dir, '/x/mcp-server.js', '/s'), true);
+    const doc = JSON.parse(readFileSync(join(dir, '.omp', 'mcp.json'), 'utf8'));
+    assert.deepEqual(doc.mcpServers.warp, { command: 'node', args: ['/x/mcp-server.js', '--state-dir', '/s'] });
+    assert.equal(ensureWarpMcp(dir, '/x/mcp-server.js', '/s'), false);
+  });
+
+  it('保留用户自有 server 只增 warp', async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync, readFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'warp-mcp-'));
+    mkdirSync(join(dir, '.omp'), { recursive: true });
+    writeFileSync(join(dir, '.omp', 'mcp.json'), JSON.stringify({ mcpServers: { mine: { command: 'x' } } }), 'utf8');
+    assert.equal(ensureWarpMcp(dir, '/x/mcp-server.js', '/s'), true);
+    const doc = JSON.parse(readFileSync(join(dir, '.omp', 'mcp.json'), 'utf8'));
+    assert.deepEqual(doc.mcpServers.mine, { command: 'x' });
+    assert.ok(doc.mcpServers.warp);
   });
 });

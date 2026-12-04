@@ -38,7 +38,8 @@
     "assets/icon-180.png",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "package.json"
   ],
   "homepage": "https://github.com/kamasylvia/dsh-warp-prism#readme",
   "keywords": [
@@ -67,5 +68,8 @@
     "test": "node --test test/*.test.js"
   },
   "type": "module",
-  "version": "0.7.2"
+  "version": "0.7.2",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.8.0"
+  }
 }

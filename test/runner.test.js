@@ -90,6 +90,20 @@ describe('dispatch', () => {
   });
 });
 
+describe('pi-sdk', () => {
+  it('模块可加载：dispatchPi/dropPiSession 导出存在', async () => {
+    const m = await import('../lib/pi-sdk.js');
+    assert.equal(typeof m.dispatchPi, 'function');
+    assert.equal(typeof m.dropPiSession, 'function');
+  });
+
+  it('dispatchPi 签名：单 opts 对象，dropPiSession 不存在的 key 不抛', async () => {
+    const m = await import('../lib/pi-sdk.js');
+    assert.equal(m.dispatchPi.length, 1);
+    m.dropPiSession('/tmp', 'no-such-session');
+  });
+});
+
 describe('taskInput', () => {
   it('缺省走 stdin（omp/pi 系）', () => {
     assert.deepEqual(taskInput({ messageVia: 'stdin' }, ['-p'], 'hi'), { args: ['-p'], stdinText: 'hi' });

@@ -417,6 +417,37 @@ describe('路由全链路', () => {
     assert.deepEqual([...state.workers.keys()], ['omp', 'kilo']);
   });
 
+  it('builtin 探机不可删 → 403', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.workers.set('pi', { id: 'pi', displayName: 'Pi', command: 'pi', builtin: true, sdk: true });
+    state.config.enabled = ['omp', 'pi'];
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'pi.yml'), 'id: pi\ncommand: pi\nbuiltin: true\nsdk: true\n', 'utf8');
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const del = captured.find((r) => r.path === '/api/warp-prism/probe/remove');
+    const resp = await del.fetch(jsonRequest('POST', { id: 'pi' },
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 403);
+    assert.match(JSON.parse(await resp.text()).error, /不可删除/);
+  });
+
+  it('builtin 探机不可改名 → 403', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
+    const captured = [];
+    const state = fakeState(dir);
+    state.workers.set('pi', { id: 'pi', displayName: 'Pi', command: 'pi', builtin: true, sdk: true });
+    mkdirSync(join(dir, 'agents.d'), { recursive: true });
+    writeFileSync(join(dir, 'agents.d', 'pi.yml'), 'id: pi\ncommand: pi\nbuiltin: true\nsdk: true\n', 'utf8');
+    installRoutesDual({ connection: fakeConnection(captured) }, state, logger, dir);
+    const patch = captured.find((r) => r.path === '/api/warp-prism/probe/rename');
+    const resp = await patch.fetch(jsonRequest('POST', { id: 'pi', displayName: '改名' },
+      { 'x-dsh-warp-prism-action': '1', 'content-type': 'application/json' }));
+    assert.equal(resp.status, 403);
+    assert.match(JSON.parse(await resp.text()).error, /不可改名/);
+  });
+
   it('删最后一台探机 → 400', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orch-r-'));
     const captured = [];

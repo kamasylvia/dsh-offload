@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- 折跃 pi 探机 SDK 工具面补齐（Refs #13）：`getSession` 显式挂 `DefaultResourceLoader` + `extensionFactories`（`createCodemodeExtension({mode:'on'})`、`createToolSearchExtension()`、`createMcpExtension()`，见 pi SDK `examples/sdk/14-codemode-mcp.ts`），`SettingsManager.applyOverrides({defaultTools:['+codemode','+tool_search']})` 激活注册态 inactive 的二者，`createAgentSession` 后调 `session.bindExtensions({})` 触发 `session_start` 连 MCP（失败抛错不静默）；文件扩展（`todo.ts`、`subagent/`）由 loader 按 `getAgentDir()` 自动发现，不 vendor。实测 `getActiveToolNames()`：`read, bash, edit, write, codemode, tool_search, subagent, todo, mcp, mcp__1mcp, warp_state, warp_steer, warp_local`；真调用验证：`codemode` 数 `lib/*.js`=15 对，`mcp`（1mcp `web_search`）答 Paris 对；`npm test` 135 pass。
+
 ## 0.7.0
 
 - BREAKING 星灵改名：模式/工具/API 全换星灵词（枚举值不动，老 config.yml 直接用）。
